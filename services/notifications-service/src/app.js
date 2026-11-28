@@ -64,9 +64,6 @@ async function startConsumer() {
       const text = event.type === 'booking.created'
         ? `Nouvelle réservation sur le trajet ${event.trip_id} par ${event.user_name}${people}`
         : `Réservation annulée sur le trajet ${event.trip_id}`;
-      const text = event.type === 'booking.created'
-        ? `Nouvelle réservation sur le trajet ${event.trip_id} par ${event.user_name}`
-        : `Réservation annulée sur le trajet ${event.trip_id}`;
       await pool.query('INSERT INTO notifications (type, message) VALUES ($1, $2)', [event.type, text]);
       console.log('Notification :', text);
       channel.ack(msg);
