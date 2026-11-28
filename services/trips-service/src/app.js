@@ -74,7 +74,9 @@ app.get('/trips/:id', async (req, res) => {
 // Changer le nombre de places : body { change: -1 } pour réserver, { change: 1 } pour annuler
 app.patch('/trips/:id/seats', async (req, res) => {
   const change = Number(req.body.change);
-  if (![-1, 1].includes(change)) return res.status(400).json({ error: 'change doit valoir -1 ou 1' });
+  if (!Number.isInteger(change) || change === 0 || Math.abs(change) > 4) {
+  return res.status(400).json({ error: 'change doit être un entier entre -4 et 4, sauf 0' });
+  }
   try {
 
     const result = await pool.query(
