@@ -58,7 +58,12 @@ async function startConsumer() {
   channel.consume(QUEUE, async (msg) => {
     if (!msg) return;
     try {
-      const event = JSON.parse(msg.content.toString());
+      const people = event.passengers
+        ? ` (${event.passengers} passager(s)${event.round_trip ? ', aller-retour' : ''})`
+        : '';
+      const text = event.type === 'booking.created'
+        ? `Nouvelle réservation sur le trajet ${event.trip_id} par ${event.user_name}${people}`
+        : `Réservation annulée sur le trajet ${event.trip_id}`;
       const text = event.type === 'booking.created'
         ? `Nouvelle réservation sur le trajet ${event.trip_id} par ${event.user_name}`
         : `Réservation annulée sur le trajet ${event.trip_id}`;
