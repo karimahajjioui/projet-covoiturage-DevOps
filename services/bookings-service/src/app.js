@@ -21,6 +21,61 @@ app.use((req, res, next) => {
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const TRIPS_URL = process.env.TRIPS_SERVICE_URL || 'http://localhost:3002';
 
+const { calculateTotal, CARD_PERCENT, MAX_PASSENGERS } = require('./pricing');
+
+async function getTrip(id) {
+  const r = await fetch(`${TRIPS_URL}/trips/${id}`);
+  if (!r.ok) return null;
+  const t = await r.json();
+  return { id: t.id, price: Number(t.price) };
+}
+
+// null = code invalide, 0 = pas de code
+async function getCodePercent(code) {
+  if (!code) return 0;
+  const r = await pool.query('SELECT percent FROM promo_codes WHERE code = $1 AND active = TRUE', [String(code).trim().toUpperCase()]);
+  return r.rows.length ? r.rows[0].percent : null;
+}
+
+// Vérifie la demande et calcule le prix
+async function buildQuote(body, user) {
+  const adults = Number(body.adults === undefined ? 1 : body.adults);
+  const children = Number(body.children === undefined ? 0 : body.children);
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || adults + children > MAX_PASSENGERS) {
+    return { status: 400, error: `1 adulte minimum et ${MAX_PASSENGERS} passagers maximum` };
+  }
+  if (!body.trip_id) return { status: 400, error: 'trip_id obligatoire' };
+  const out = await getTrip(body.trip_id);
+  if (!out) return { status: 404, error: 'trajet aller introuvable' };
+  let ret = null;
+  if (body.return_trip_id) {
+    ret = await getTrip(body.return_trip_id);
+    if (!ret) return { status: 404, error: 'trajet retour introuvable' };
+  }
+  const codePercent = await getCodePercent(body.code);
+  if (codePercent === null) return { status: 400, error: 'code de réduction invalide' };
+  const quote = calculateTotal({
+    outPrice: out.price,
+    returnPrice: ret ? ret.price : null,
+    adults,
+    children,
+    cardPercent: CARD_PERCENT[user.card] || 0,
+    codePercent
+  });
+  return { adults, children, out, ret, quote, code: body.code ?
+    String(body.code).trim().toUpperCase() : null };
+}
+
+app.post('/bookings/quote', auth, async (req, res) => {
+  try {
+    const r = await buildQuote(req.body, req.user);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.json({ adults: r.adults, children: r.children, ...r.quote });
+  } catch (err) {
+    res.status(502).json({ error: 'service trajets indisponible' });
+  }
+});
+
 // Appelle le service Trajets pour changer le nombre de places
 async function changeSeats(tripId, change) {
   return fetch(`${TRIPS_URL}/trips/${tripId}/seats`, {
@@ -39,20 +94,32 @@ app.get('/metrics', async (req, res) => {
 
 // Réserver une place : body { trip_id: 1 }
 app.post('/bookings', auth, async (req, res) => {
-  const { trip_id } = req.body;
-  if (!trip_id) return res.status(400).json({ error: 'trip_id obligatoire' });
   try {
-    const seatRes = await changeSeats(trip_id, -1);
-    if (!seatRes.ok) return res.status(409).json({ error: 'plus de place ou trajet introuvable' });
+    const r = await buildQuote(req.body, req.user);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    const seats = r.adults + r.children;
+
+    const outRes = await changeSeats(r.out.id, -seats);
+    if (!outRes.ok) return res.status(409).json({ error: 'plus assez de places sur le trajet aller' });
+    if (r.ret) {
+      const retRes = await changeSeats(r.ret.id, -seats);
+      if (!retRes.ok) {
+        await changeSeats(r.out.id, seats); // on rend les places de l'aller
+        return res.status(409).json({ error: 'plus assez de places sur le trajet retour' });
+      }
+    }
+
     try {
       const result = await pool.query(
-        'INSERT INTO bookings (trip_id, user_id) VALUES ($1, $2) RETURNING *',
-        [trip_id, req.user.id]
+        `INSERT INTO bookings (trip_id, return_trip_id, user_id, adults, children, total_price, discount_code)
+        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [r.out.id, r.ret ? r.ret.id : null, req.user.id, r.adults, r.children, r.quote.total, r.code]
       );
-      events.publish({ type: 'booking.created', booking_id: result.rows[0].id, trip_id, user_id: req.user.id, user_name: req.user.name });
+      events.publish({ type: 'booking.created', booking_id: result.rows[0].id, trip_id: r.out.id, user_id: req.user.id, user_name: req.user.name, passengers: seats, round_trip: Boolean(r.ret) });
       res.status(201).json(result.rows[0]);
     } catch (err) {
-      await changeSeats(trip_id, 1); // on rend la place si l'enregistrement a échoué
+      await changeSeats(r.out.id, seats);
+      if (r.ret) await changeSeats(r.ret.id, seats);
       res.status(500).json({ error: err.message });
     }
   } catch (err) {
