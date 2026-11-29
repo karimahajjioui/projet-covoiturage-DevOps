@@ -163,6 +163,18 @@ async function initDb() {
     user_id INTEGER NOT NULL,
     created_at TIMESTAMP DEFAULT NOW()
   )`);
+  await pool.query(`ALTER TABLE bookings
+    ADD COLUMN IF NOT EXISTS return_trip_id INTEGER,
+    ADD COLUMN IF NOT EXISTS adults INTEGER NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS total_price NUMERIC,
+    ADD COLUMN IF NOT EXISTS discount_code TEXT`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS promo_codes (
+    code TEXT PRIMARY KEY,
+    percent INTEGER NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE
+    )`);
+  await pool.query("INSERT INTO promo_codes (code, percent) VALUES ('YALLA10', 10) ON CONFLICT DO NOTHING"); 
   events.connect();
 }
 
