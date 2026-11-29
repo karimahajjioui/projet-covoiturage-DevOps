@@ -21,3 +21,8 @@ test('POST /bookings sans trip_id renvoie 400', async () => {
     .send({}); 
   expect(res.statusCode).toBe(400);
 });
+
+test('POST /bookings/quote sans jeton renvoie 401', async () => {
+  const res = await request(app).post('/bookings/quote').send({ trip_id: 1 });
+  expect(res.statusCode).toBe(401);
+});
