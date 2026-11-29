@@ -145,8 +145,11 @@ app.delete('/bookings/:id', auth, async (req, res) => {
       [req.params.id, req.user.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'réservation introuvable' });
-    await changeSeats(result.rows[0].trip_id, 1);
-    events.publish({ type: 'booking.cancelled', booking_id: result.rows[0].id, trip_id: result.rows[0].trip_id, user_id: req.user.id });
+    const b = result.rows[0];
+    const seats = b.adults + b.children;
+    await changeSeats(b.trip_id, seats);
+    if (b.return_trip_id) await changeSeats(b.return_trip_id, seats);
+    events.publish({ type: 'booking.cancelled', booking_id: b.id, trip_id: b.trip_id, user_id: req.user.id });
     res.json({ message: 'réservation annulée' });
   } catch (err) {
     res.status(500).json({ error: err.message });
