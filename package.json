@@ -1,0 +1,24 @@
+{
+  "name": "projet-covoiturage-devops",
+  "version": "1.0.0",
+  "description": "karima hajjioui\r Membre 3 : Réservations",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/karimahajjioui/projet-covoiturage-DevOps.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/karimahajjioui/projet-covoiturage-DevOps/issues"
+  },
+  "homepage": "https://github.com/karimahajjioui/projet-covoiturage-DevOps#readme",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "tailwindcss": "^4.3.5"
+  }
+}
