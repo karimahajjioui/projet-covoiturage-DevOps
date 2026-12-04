@@ -3,7 +3,6 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const client = require('prom-client');
-
 const app = express();
 app.use(express.json());
 
@@ -18,6 +17,7 @@ app.use((req, res, next) => {
   next();
 });
 
+const auth = require('./auth');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret';
 
@@ -54,13 +54,30 @@ app.post('/login', async (req, res) => {
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       return res.status(401).json({ error: 'email ou mot de passe incorrect' });
     }
-    const token = jwt.sign({ id: user.id, name: user.name }, JWT_SECRET, { expiresIn: '2h' });
+    const token = jwt.sign({ id: user.id, name: user.name, card: user.discount_card }, JWT_SECRET, { expiresIn: '2h' });
     res.json({ token });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
-
+app.patch('/me/card', auth, async (req, res) => {
+  const { card } = req.body;
+  if (!['none', 'student', 'loyalty'].includes(card)) {
+    return res.status(400).json({ error: 'card doit valoir none, student ou loyalty' });
+  }
+  try {
+    const result = await pool.query(
+      'UPDATE users SET discount_card = $1 WHERE id = $2 RETURNING id, name, discount_card',
+      [card, req.user.id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'utilisateur introuvable' });
+    const u = result.rows[0];
+    const token = jwt.sign({ id: u.id, name: u.name, card: u.discount_card }, JWT_SECRET, { expiresIn: '2h' });
+    res.json({ card: u.discount_card, token });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -68,6 +85,7 @@ async function initDb() {
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL
   )`);
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS discount_card TEXT NOT NULL DEFAULT 'none'");
 }
 
 module.exports = { app, initDb };
