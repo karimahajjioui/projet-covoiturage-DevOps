@@ -89,55 +89,76 @@ function readProof(token, kind, target) {
  try { const p = jwt.verify(token, JWT_SECRET); return p.kind === kind && p.target === target ? p : null; } catch { return null; }
 }
 app.post('/register', async (req, res) => {
-  const { name, email, password } = req.body;
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: 'name, email et password sont obligatoires' });
-  }
+const b = req.body || {};
+const email = String(b.email || '').trim().toLowerCase();
+const name = String(b.name || '').trim();
+const phone = b.phone ? normPhone(b.phone) : null;
+if (name.length < 2 || !EMAIL_RE.test(email)) return res.status(400).json({ error: 'name et email valides obligatoires' });
+const eProof = readProof(b.emailProof, 'email', email);
+const pProof = phone ? readProof(b.phoneProof, 'phone', phone) : null;
+const strict = process.env.REQUIRE_VERIFICATION === 'true';
+if (strict && (!eProof || !pProof)) return res.status(400).json({ error: 'e-mail et téléphone doivent être vérifiés' });
+let password = b.password;
+if (!password && eProof?.google) password = crypto.randomBytes(24).toString('hex');
+if (!password) return res.status(400).json({ error: 'password obligatoire' });
+if (strict && (password.length < 8 || !((/[A-Z]/.test(password) && /\d/.test(password)) || eProof?.google))) return res.status(400).json({ error: 'mot de passe : 8 caractères, une majuscule et un chiffre' });
+if (b.birth) { const age = (Date.now() - new Date(b.birth).getTime()) / 31557600000; if (!(age >= 18 && age < 110)) return res.status(400).json({ error: 'vous devez avoir au moins 18 ans' }); }
   try {
     const hash = await bcrypt.hash(password, 10);
     const result = await pool.query(
-      'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',
-      [name, email, hash]
-    );
-    res.status(201).json(result.rows[0]);
+      `INSERT INTO users (name, email, password_hash, phone, city, birth, gender, role, car_name, photo, car_photo, bio, email_verified, phone_verified, google_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id, name, email`,
+      [name, email, hash, phone, b.city || null, b.birth || null, b.gender || null, ['passenger', 'driver', 'both'].includes(b.role) ? b.role : 'both',
+       (b.car_name || '').slice(0, 80) || null, isImg(b.photo) ? b.photo : null, isImg(b.car_photo) ? b.car_photo : null, (b.bio || '').slice(0, 500) || null,
+      !!eProof, !!pProof, eProof?.google || null]);
+    const row = result.rows[0];
+    // Inscription via Google : pas de mot de passe saisi, on connecte directement
+    res.status(201).json(eProof?.google ? { ...row, token: sign({ id: row.id, name: row.name }) } : row);
   } catch (err) {
-    if (err.code === '23505') return res.status(409).json({ error: 'email déjà utilisé' });
+    if (err.code === '23505') return res.status(409).json({ error: String(err.detail || '').includes('phone') ? 'numéro déjà utilisé' : 'email déjà utilisé' });
     res.status(500).json({ error: err.message });
   }
 });
 
 app.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   try {
-    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [String(email || '').trim().toLowerCase()]);
     const user = result.rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    if (!user || !(await bcrypt.compare(password || '', user.password_hash))) {
       return res.status(401).json({ error: 'email ou mot de passe incorrect' });
     }
-    const token = jwt.sign({ id: user.id, name: user.name, card: user.discount_card }, JWT_SECRET, { expiresIn: '2h' });
-    res.json({ token });
+    res.json({ token: sign(user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
-app.patch('/me/card', auth, async (req, res) => {
-  const { card } = req.body;
-  if (!['none', 'student', 'loyalty'].includes(card)) {
-    return res.status(400).json({ error: 'card doit valoir none, student ou loyalty' });
-  }
-  try {
-    const result = await pool.query(
-      'UPDATE users SET discount_card = $1 WHERE id = $2 RETURNING id, name, discount_card',
-      [card, req.user.id]
-    );
-    if (result.rows.length === 0) return res.status(404).json({ error: 'utilisateur introuvable' });
-    const u = result.rows[0];
-    const token = jwt.sign({ id: u.id, name: u.name, card: u.discount_card }, JWT_SECRET, { expiresIn: '2h' });
-    res.json({ card: u.discount_card, token });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+
+app.get('/me', auth, async (req, res) => {
+  const u = (await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id])).rows[0];
+  if (!u) return res.status(404).json({ error: 'utilisateur introuvable' });
+  res.json(profileOf(u));
+ });
+app.put('/me', auth, async (req, res) => {
+  const b = req.body || {};
+  const text = (v, n) => (v === undefined ? undefined : String(v).slice(0, n));
+  const img = (v) => (v === undefined ? undefined : v === '' || v === null ? null : isImg(v) ? v : undefined);
+  const fields = { name: text(b.name, 80), city: text(b.city, 60), job: text(b.job, 80), bio: text(b.bio, 500), car_name: text(b.car_name, 80), photo: img(b.photo), car_photo: img(b.car_photo) };
+  if (fields.name !== undefined && fields.name.trim().length < 2) return res.status(400).json({ error: 'nom trop court' });
+  const keys = Object.keys(fields).filter((k) => fields[k] !== undefined);
+  if (!keys.length) return res.status(400).json({ error: 'rien à modifier' });
+  const r = await pool.query(`UPDATE users SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1 RETURNING *`, [req.user.id, ...keys.map((k) => fields[k])]);
+  const u = r.rows[0];
+  res.json({ ...profileOf(u), token: sign(u) });
 });
+// Photo de profil publique (utilisée par <img src="/api/users/photo/ID">)
+app.get('/photo/:id', async (req, res) => {
+  const r = await pool.query('SELECT photo FROM users WHERE id = $1', [Number(req.params.id) || 0]);
+  const m = r.rows[0]?.photo && /^data:(image\/[a-z+]+);base64,(.+)$/.exec(r.rows[0].photo);
+  if (!m) return res.status(404).end();
+  res.set('Content-Type', m[1]).set('Cache-Control', 'no-cache').send(Buffer.from(m[2], 'base64'));
+});
+
 async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -145,7 +166,15 @@ async function initDb() {
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL
   )`);
-  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS discount_card TEXT NOT NULL DEFAULT 'none'");
+ for (const col of ['phone TEXT', 'city TEXT', 'job TEXT', 'bio TEXT', 'birth DATE', 'gender TEXT', "role TEXT NOT NULL DEFAULT 'both'",
+    'car_name TEXT', 'photo TEXT', 'car_photo TEXT', 'email_verified BOOLEAN NOT NULL DEFAULT false', 'phone_verified BOOLEAN NOT NULL DEFAULT false',
+    'google_id TEXT', 'created_at TIMESTAMPTZ NOT NULL DEFAULT now()']) {
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ${col}`);
+  }
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS users_phone_unique ON users (phone) WHERE phone IS NOT NULL');
+  await pool.query(`CREATE TABLE IF NOT EXISTS verifications (
+  id SERIAL PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, code_hash TEXT NOT NULL,
+    attempts INT NOT NULL DEFAULT 0, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
 }
 
 module.exports = { app, initDb };
