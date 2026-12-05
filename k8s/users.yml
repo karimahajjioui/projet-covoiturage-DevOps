@@ -82,6 +82,10 @@ spec:
           env:
             - name: PORT
               value: '3001'
+            - name: REQUIRE_VERIFICATION
+              value: 'true'
+            - name: DEV_CODES
+              value: 'true'
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
