@@ -394,6 +394,8 @@ footer > div { display: flex; gap: 22px; }
 .logout { background: none; color: #68788a; font-size: 12px; font-weight: 700; }
 .logout:hover { color: var(--coral); }
 @media (max-width: 860px) { .auth { grid-template-columns: 1fr; } .auth-side { min-height: 240px; }
+ .auth-side-copy { padding: 28px; } .auth-side-copy p { display: none; } }
+ /* ===== Authentification (même charte que le reste) ===== */
 .auth { display: grid; min-height: 100vh; grid-template-columns: 1.1fr 1fr; }
 .auth-side { position: relative; overflow: hidden; background: var(--navy); color: white; display: flex; align-items: flex-end; }
 .auth-side-img { position: absolute; inset: 0; background: url("/assets/covoit-hero.png") 60% center / cover; }
@@ -491,4 +493,4 @@ footer > div { display: flex; gap: 22px; }
 .book-row { margin-top: 14px; }
 .quote { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; border-radius: 14px; padding: 14px 16px; background: var(--mint-soft); font-size: 14px; }
 .quote div { display: flex; justify-content: space-between; } .quote .total { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; font-size: 16px; color: var(--navy); }
-.book-row { margin-top: 14px; } .auth-side-copy { padding: 28px; } .auth-side-copy p { display: none; } }
+.book-row { margin-top: 14px; }
