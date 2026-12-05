@@ -2,8 +2,6 @@ import { FormEvent, ReactNode, useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
 import { Bookings, BookBox, LangMenu, MessagesPage, MyTrips, NotifMenu, Overlay, Provider, avatarOf, useS, type Query, type Ride } from "./features";
 import { getUser, logout, type User } from "./api";
-import AuthPage from "./AuthPage";
-import { getUser, logout, type User } from "./api";
 
 type Page = "accueil" | "explorer" | "trajets" | "messages" | "reservations" | "profil";
 type IconName =
@@ -309,19 +307,17 @@ function Profile({ name }: { name: string }) {
   </main>;
 }
 
-function RideModal({ ride, close }: { ride: typeof rides[number]; close: () => void }) {
-  const [requested, setRequested] = useState(false);
+export function RideModal({ ride, close }: { ride: Ride; close: () => void }) {
   return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
     <div className="ride-modal">
-      <button className="modal-close" onClick={close}><Icon name="close"/></button>
+      <button className="modal-close" onClick={close} aria-label="Fermer"><Icon name="close"/></button>
       <img className="modal-photo" src={ride.image} alt={ride.car}/>
       <div className="modal-content">
         <div className="modal-title"><div><span>{ride.day}</span><h2>{ride.from} <Icon name="arrow" size={22}/> {ride.to}</h2></div><strong>{ride.price} <small>MAD / pers.</small></strong></div>
         <div className="modal-route"><div><span>Départ</span><strong>{ride.detailFrom} · {ride.time}</strong></div><Icon name="arrow"/><div><span>Arrivée</span><strong>{ride.detailTo} · {ride.arrival}</strong></div></div>
-        <div className="modal-driver"><img src={ride.avatar} alt=""/><div><strong>{ride.driver} <Icon name="shield" size={14}/></strong><span><Icon name="star" size={12}/> {ride.rating} · {ride.trips} trajets</span></div><p>{ride.car}</p></div>
+         <div className="modal-driver"><img src={ride.avatar} alt=""/><div><strong>{ride.driver} <Icon name="shield" size={14}/></strong><span>{ride.car}</span></div><p>{ride.car}</p></div>
         <div className="modal-meta"><span><Icon name="users" size={18}/>{ride.seats} places restantes</span><span><Icon name="shield" size={18}/>Profil vérifié</span></div>
-        <button className={requested ? "booking-button success" : "booking-button"} onClick={() => setRequested(true)}>{requested ? <><Icon name="check"/> Demande envoyée</> : "Demander à réserver"}</button>
-        <small className="modal-note">Vous pourrez échanger avec le conducteur après sa confirmation.</small>
+        <BookBox ride={ride}/>
       </div>
     </div>
   </div>;
@@ -330,13 +326,14 @@ function RideModal({ ride, close }: { ride: typeof rides[number]; close: () => v
 export default function App() {
   const [user, setUser] = useState<User | null>(getUser());
   const [page, setPage] = useState<Page>("accueil");
+  useEffect(() => { const h = () => setUser(null); const u = () => setUser(getUser()); window.addEventListener("rafiq-logout", h); window.addEventListener("rafiq-user", u); return () => { window.removeEventListener("rafiq-logout", h); window.removeEventListener("rafiq-user", u); }; }, []);
   const [selectedRide, setSelectedRide] = useState<number | null>(null);
   const go = (next: Page) => { setPage(next); window.scrollTo({ top: 0, behavior: "smooth" }); };
   if (!user) return <AuthPage onAuth={setUser}/>;
   const content = page === "accueil" ? <Home go={go} openRide={setSelectedRide}/> :
     page === "explorer" ? <Explorer openRide={setSelectedRide}/> :
-    page === "trajets" ? <EmptyPage type="trajets"/> :
-    page === "messages" ? <Messages/> :
-    page === "reservations" ? <EmptyPage type="reservations"/> : <Profile name={user.name}/>;
-  return <><Header page={page} onNavigate={go} user={user} onLogout={() => { logout(); setUser(null); setPage("accueil"); }}/>{content}<nav className="mobile-bottom">{navItems.slice(0, 5).map(item => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => go(item.id)}><Icon name={item.icon} size={20}/><span>{item.label}</span></button>)}</nav>{selectedRide !== null && <RideModal ride={rides.find(r => r.id === selectedRide) || rides[0]} close={() => setSelectedRide(null)}/>}</>;
+    page === "trajets" ? <MyTrips openRide={setSelectedRide}/> :
+    page === "messages" ? <MessagesPage/> :
+    page === "reservations" ? <Bookings go={go}/> : <Profile name={user.name}/>;
+    return <Provider user={user}><Header page={page} onNavigate={go} user={user} onLogout={() => { logout(); setUser(null); setPage("accueil"); }}/>{content}<nav className="mobile-bottom">{navItems.slice(0, 5).map(item => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => go(item.id)}><Icon name={item.icon} size={20}/><span>{item.label}</span></button>)}</nav><Overlay selected={selectedRide} close={() => setSelectedRide(null)}/></Provider>;
 }
