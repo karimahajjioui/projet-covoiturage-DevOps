@@ -1,6 +1,6 @@
 import { ChangeEvent, createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError, getToken, logout, setToken, type User } from "./api";
-import RideModal, { CityOptions, Icon, RideCard } from "./App";
+import { CityOptions, Icon, RideCard, RideModal } from "./App";
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
@@ -88,22 +88,23 @@ export function Provider({ user, children }: { user: User; children: ReactNode }
     const r = await Promise.allSettled([api("/users/me"), api("/trips?upcoming=1"), api("/trips/mine"), api("/bookings/me"), api("/bookings/received"), api("/notifications"), api("/notifications/conversations")]);
     if (r[0].status === "fulfilled") { setProf(toProfile(r[0].value)); setFatal(""); }
     else if (r[0].status === "rejected" && !(r[0].reason instanceof ApiError && r[0].reason.status === 401)) setFatal(r[0].reason?.message || "Erreur");
-    const ok = <T,>(i: number, f: (v: T) => void) => { const x = r[i]; if (x.status === "fulfilled") f(x.value as T); };
+    const ok = <T,>(i: number, f: (v: T) => void) => { const x = r[i]; if (x.status === "fulfilled" && Array.isArray(x.value)) f(x.value as T); };
     ok<TripDTO[]>(1, setTrips); ok<TripDTO[]>(2, setMineT); ok<Booking[]>(3, setBookings); ok<Booking[]>(4, setRequests); ok<Notif[]>(5, setNotifs); ok<Conv[]>(6, setConvs);
   }, []);
   useEffect(() => {
     refresh();
     // Temps réel : le serveur « pousse » un signal (SSE) ; l'interrogation périodique ne sert que de filet de sécurité.
     const live = typeof EventSource !== "undefined";
-    const t = setInterval(() => { if (!document.hidden) refresh(); }, live ? 30000 : 8000);
+    let n = 0;
     let es: EventSource | null = null;
+    const t = setInterval(() => { n++; if (document.hidden) return; if (!(es && es.readyState === 1) || n % 4 === 0) refresh(); }, 8000);
     if (live) {
       es = new EventSource(`/api/notifications/stream?token=${encodeURIComponent(getToken() || "")}`);
       es.addEventListener("notification", () => refresh());
       es.addEventListener("message", () => { refresh(); window.dispatchEvent(new Event("rafiq-message")); });
     }
     return () => { clearInterval(t); es?.close(); };
-  }, [refresh]);
+ }, [refresh]);
 
   useEffect(() => {
     document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
