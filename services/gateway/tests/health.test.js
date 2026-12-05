@@ -11,3 +11,7 @@ test('PATCH /api/trips/1/seats est refusé (route interne)', async () => {
   const res = await request(app).patch('/api/trips/1/seats').send({ change: -1 });
   expect(res.statusCode).toBe(403);
 });
+test('la route interne des réservations est bloquée', async () => {
+  const res = await request(app).post('/api/bookings/internal/trips/1/cancelled');
+  expect(res.statusCode).toBe(403);
+});
