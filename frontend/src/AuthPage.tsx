@@ -1,9 +1,9 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { api, checkCode, getConfig, getUser, googleAuth, login, register, sendCode, setToken, type User } from "./api";
 import { PhotoPick } from "./features";
+import { CityOptions } from "./App";
 
 const STEPS = ["Compte", "Identité", "Téléphone", "E-mail", "Profil", "Validation"];
-const CITIES = ["Casablanca", "Rabat", "Marrakech", "Fès", "Meknès", "Tanger", "Agadir", "Oujda", "Tétouan", "Kénitra"];
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Erreur");
 
 function Code({ kind, target, onProof }: { kind: "email" | "phone"; target: string; onProof: (p: string) => void }) {
@@ -112,7 +112,7 @@ export default function AuthPage({ onAuth }: { onAuth: (u: User) => void }) {
           <div className="fm-row">{L("Prénom", <input required value={f.first} onChange={e => set("first", e.target.value)}/>)}{L("Nom", <input required value={f.last} onChange={e => set("last", e.target.value)}/>)}</div>
           <div className="fm-row">{L("Date de naissance", <input required type="date" value={f.birth} max={new Date().toISOString().slice(0, 10)} onChange={e => set("birth", e.target.value)}/>)}
             {L("Genre", <select required value={f.gender} onChange={e => set("gender", e.target.value)}><option value="">Choisir</option><option>Femme</option><option>Homme</option></select>)}</div>
-          {L("Ville", <select value={f.city} onChange={e => set("city", e.target.value)}>{CITIES.map(c => <option key={c}>{c}</option>)}</select>)}</>}
+          {L("Ville", <select value={f.city} onChange={e => set("city", e.target.value)}><CityOptions/></select>)}</>}
         {step === 2 && <><h2>Vérifiez votre téléphone</h2><p className="auth-sub">Un numéro vérifié rassure les autres membres.</p>
           {L("Numéro marocain", <input required value={f.phone} disabled={!!proof.phone} onChange={e => set("phone", e.target.value)} placeholder="+212 6 12 34 56 78"/>)}
           {proof.phone ? <Done text="Téléphone vérifié"/> : phoneOk ? <Code kind="phone" target={f.phone} onProof={p => setProof(x => ({ ...x, phone: p }))}/> : <p className="auth-sub">Format attendu : +212 6… ou 06…</p>}</>}
