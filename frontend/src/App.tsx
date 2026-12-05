@@ -1,5 +1,6 @@
-import { FormEvent, ReactNode, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
+import { Bookings, BookBox, LangMenu, MessagesPage, MyTrips, NotifMenu, Overlay, Provider, avatarOf, useS, type Query, type Ride } from "./features";
 import { getUser, logout, type User } from "./api";
 
 type Page = "accueil" | "explorer" | "trajets" | "messages" | "reservations" | "profil";
@@ -32,36 +33,11 @@ const paths: Record<IconName, ReactNode> = {
   close: <path d="m6 6 12 12M18 6 6 18"/>,
 };
 
-function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-const rides = [
-  {
-    id: 1, from: "Casablanca", to: "Rabat", detailFrom: "Maarif", detailTo: "Agdal",
-    day: "Aujourd’hui", time: "17:30", arrival: "18:45", price: 45, seats: 3,
-    driver: "Yassine El M.", rating: "4,9", trips: 87,
-    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80",
-    image: "https://images.unsplash.com/photo-1503736334956-4c8f8e92946d?auto=format&fit=crop&w=900&q=85",
-    car: "Volkswagen Golf · Gris",
-  },
-  {
-    id: 2, from: "Marrakech", to: "Casablanca", detailFrom: "Guéliz", detailTo: "Aïn Diab",
-    day: "Demain", time: "08:00", arrival: "10:45", price: 95, seats: 2,
-    driver: "Sara B.", rating: "4,8", trips: 42,
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&q=80",
-    image: "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=900&q=85",
-    car: "Renault Clio · Blanc",
-  },
-  {
-    id: 3, from: "Tanger", to: "Tétouan", detailFrom: "Gare Tanger Ville", detailTo: "Centre-ville",
-    day: "Ven. 12 juin", time: "16:15", arrival: "17:20", price: 40, seats: 1,
-    driver: "Amine A.", rating: "5,0", trips: 31,
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80",
-    image: "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=900&q=85",
-    car: "Peugeot 208 · Bleu",
-  },
-];
+
 
 const navItems: { id: Page; label: string; icon: IconName }[] = [
   { id: "accueil", label: "Accueil", icon: "home" },
@@ -126,7 +102,7 @@ const cityGroups = [
   },
 ];
 
-function CityOptions() {
+export function CityOptions() {
   return <>{cityGroups.map(group => <optgroup key={group.region} label={group.region}>{group.cities.map(city => <option key={city} value={city}>{city}</option>)}</optgroup>)}</>;
 }
 
@@ -136,17 +112,18 @@ function Logo() {
 
 function Header({ page, onNavigate, user, onLogout }: { page: Page; onNavigate: (p: Page) => void; user: User; onLogout: () => void }) {
   const [mobile, setMobile] = useState(false);
+  const { unread, profile } = useS();
   return <header className="header">
     <div className="header-inner">
       <Logo />
       <nav className={mobile ? "main-nav open" : "main-nav"}>
-        {navItems.map(item => <button key={item.id} onClick={() => { onNavigate(item.id); setMobile(false); }} className={page === item.id ? "active" : ""}><Icon name={item.icon} size={17}/>{item.label}{item.id === "messages" && <i>2</i>}</button>)}
+        {navItems.map(item => <button key={item.id} onClick={() => { onNavigate(item.id); setMobile(false); }} className={page === item.id ? "active" : ""}><Icon name={item.icon} size={17}/>{item.label}{item.id === "messages" && unread > 0 && <i>{unread}</i>}</button>)}
       </nav>
       <div className="header-actions">
-        <button className="language">FR <Icon name="chevron" size={14}/></button>
-        <button className="notification" aria-label="Notifications"><Icon name="bell" size={20}/><span/></button>
+        <LangMenu/>
+        <NotifMenu/>
         <button className="profile-chip" onClick={() => onNavigate("profil")}>
-          <img src="https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=100&q=80" alt={`Profil de ${user.name}`}/>
+          <img src={avatarOf(user.name, profile.photo)} alt={`Profil de ${user.name}`}/>
           <span>{user.name.split(" ")[0]}</span>
         </button>
         <button className="logout" onClick={onLogout}>Déconnexion</button>
@@ -156,21 +133,23 @@ function Header({ page, onNavigate, user, onLogout }: { page: Page; onNavigate: 
   </header>;
 }
 
-function SearchBox({ compact = false, onSubmit }: { compact?: boolean; onSubmit: () => void }) {
+function SearchBox({ compact = false, onSubmit }: { compact?: boolean; onSubmit: (q: Query) => void }) {
+  const [seats, setSeats] = useState("1 place");
+  const [date, setDate] = useState("");
   const [from, setFrom] = useState("Casablanca");
   const [to, setTo] = useState("Rabat");
   const swap = () => { const value = from; setFrom(to); setTo(value); };
-  return <form className={compact ? "search-box compact" : "search-box"} onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>
+   return <form className={compact ? "search-box compact" : "search-box"} onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit({ from, to, seats, date }); }}>
     <label><span>Départ</span><div><Icon name="pin" size={18}/><select value={from} onChange={e => setFrom(e.target.value)}><CityOptions/></select></div></label>
     <button className="swap" type="button" onClick={swap} aria-label="Inverser départ et destination"><Icon name="swap" size={18}/></button>
     <label><span>Destination</span><div><Icon name="pin" size={18}/><select value={to} onChange={e => setTo(e.target.value)}><CityOptions/></select></div></label>
-    <label><span>Date</span><div><Icon name="calendar" size={18}/><input type="date" defaultValue="2026-06-10"/></div></label>
-    <label className="passengers"><span>Passagers</span><div><Icon name="users" size={18}/><select defaultValue="1"><option>1 place</option><option>2 places</option><option>3 places</option><option>4 places</option></select></div></label>
+    <label><span>Date</span><div><Icon name="calendar" size={18}/><input type="date" value={date} min={new Date().toISOString().slice(0, 10)} onChange={e => setDate(e.target.value)}/></div></label>
+    <label className="passengers"><span>Passagers</span><div><Icon name="users" size={18}/><select value={seats} onChange={e => setSeats(e.target.value)}><option>1 place</option><option>2 places</option><option>3 places</option><option>4 places</option></select></div></label>
     <button className="search-button" type="submit"><Icon name="search" size={19}/><span>Rechercher</span></button>
   </form>;
 }
 
-function RideCard({ ride, onOpen }: { ride: typeof rides[number]; onOpen: () => void }) {
+export function RideCard({ ride, onOpen }: { ride: Ride; onOpen: () => void }) {
   return <article className="ride-card" onClick={onOpen}>
     <div className="ride-photo">
       <img src={ride.image} alt={`${ride.car} pour le trajet ${ride.from} vers ${ride.to}`}/>
@@ -187,7 +166,7 @@ function RideCard({ ride, onOpen }: { ride: typeof rides[number]; onOpen: () => 
       </div>
       <div className="driver">
         <img src={ride.avatar} alt=""/>
-        <div><strong>{ride.driver} <b><Icon name="shield" size={13}/></b></strong><span><Icon name="star" size={12}/> {ride.rating} · {ride.trips} trajets</span></div>
+        <div><strong>{ride.driver} <b><Icon name="shield" size={13}/></b></strong><span>{ride.car}</span></div>
         <em>{ride.seats} place{ride.seats > 1 ? "s" : ""}</em>
       </div>
     </div>
@@ -195,23 +174,24 @@ function RideCard({ ride, onOpen }: { ride: typeof rides[number]; onOpen: () => 
 }
 
 function MoroccoDemoMap({ onExplore }: { onExplore: () => void }) {
+  const { rides: all } = useS();
+  const cnt = (c: string) => all.filter(r => r.from === c).length;
   const points = [
-    { name: "Tanger", count: 18, className: "tanger" },
-    { name: "Rabat", count: 36, className: "rabat" },
-    { name: "Casablanca", count: 52, className: "casa" },
-    { name: "Marrakech", count: 29, className: "marrakech" },
-    { name: "Agadir", count: 21, className: "agadir" },
-    { name: "Fès", count: 24, className: "fes" },
-    { name: "Oujda", count: 14, className: "oujda" },
-    { name: "Dakhla", count: 8, className: "dakhla" },
+    { name: "Tanger", count: cnt("Tanger"), className: "tanger" },
+    { name: "Rabat", count: cnt("Rabat"), className: "rabat" },
+    { name: "Casablanca", count: cnt("Casablanca"), className: "casa" },
+    { name: "Marrakech", count: cnt("Marrakech"), className: "marrakech" },
+    { name: "Agadir", count: cnt("Agadir"), className: "agadir" },
+    { name: "Fès", count: cnt("Fès"), className: "fes" },
+    { name: "Oujda", count: cnt("Oujda"), className: "oujda" },
+    { name: "Dakhla", count: cnt("Dakhla"), className: "dakhla" },
   ];
   return <section className="section map-showcase">
     <div className="demo-map-copy">
       <span className="eyebrow">Carte des trajets</span>
       <h2>Le Maroc à portée<br/>de trajet.</h2>
       <p>Visualisez les départs disponibles autour de vous et explorez les itinéraires les plus actifs, de Tanger à Dakhla.</p>
-      <div className="map-stats"><div><strong>120+</strong><span>villes desservies</span></div><div><strong>480</strong><span>départs aujourd’hui</span></div></div>
-      <button className="button button-dark" onClick={onExplore}>Ouvrir la carte <Icon name="arrow" size={18}/></button>
+       <div className="map-stats"><div><strong>{new Set(all.map(r => r.from)).size}</strong><span>villes au départ</span></div><div><strong>{all.length}</strong><span>départs disponibles</span></div></div>
     </div>
     <div className="morocco-map">
       <div className="map-grid"/>
@@ -220,7 +200,7 @@ function MoroccoDemoMap({ onExplore }: { onExplore: () => void }) {
           <path d="M99 17 219 31l35 36-10 60 34 51-39 66-18 117-35 58-17 119-65 15-35-55 26-86-8-92 37-84-32-75 25-58-18-43 20-43Z" fill="currentColor"/>
           <path d="M116 55c37 57 87 102 113 178-32 55-57 110-65 176M88 167c48 22 88 34 146 12M89 315c41-2 75 14 109 49" fill="none" stroke="white" strokeOpacity=".72" strokeWidth="3" strokeDasharray="7 7"/>
         </svg>
-        {points.map(point => <button key={point.name} className={`city-point ${point.className}`} title={`${point.count} trajets au départ de ${point.name}`} onClick={onExplore}><i/><span><strong>{point.name}</strong><small>{point.count} trajets</small></span></button>)}
+        {points.map(point => <button key={point.name} className={`city-point ${point.className}`} title={`${point.count} trajet(s) au départ de ${point.name}`} onClick={onExplore}><i/><span><strong>{point.name}</strong><small>{point.count} trajets</small></span></button>)}
       </div>
       <div className="map-legend"><span><i/>Départs disponibles</span><small>Carte de démonstration</small></div>
     </div>
@@ -228,6 +208,9 @@ function MoroccoDemoMap({ onExplore }: { onExplore: () => void }) {
 }
 
 function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) => void }) {
+  const { setQuery, setModal, rides: all } = useS();
+  const counts: Record<string, number> = {}; all.forEach(r => { counts[r.from] = (counts[r.from] || 0) + 1; });
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => [c, `${n} trajet${n > 1 ? "s" : ""}`]);
   return <>
     <main>
       <section className="hero">
@@ -239,22 +222,19 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
           <p>Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.</p>
           <div className="hero-actions">
             <button className="button button-light" onClick={() => go("explorer")}>Trouver un trajet <Icon name="arrow" size={18}/></button>
-            <button className="button button-ghost"><Icon name="plus" size={18}/> Proposer un trajet</button>
+            <button className="button button-ghost" onClick={() => setModal("ride")}><Icon name="plus" size={18}/> Proposer un trajet</button>
           </div>
         </div>
-        <div className="social-proof">
-          <div className="avatar-stack">{rides.map(r => <img key={r.id} src={r.avatar} alt=""/>)}</div>
-          <div><strong>4,9 <Icon name="star" size={13}/></strong><span>plus de 12 000 voyageurs</span></div>
-        </div>
+        <div className="social-proof"><div className="avatar-stack">{all.slice(0, 3).map(r => <img key={r.id} src={r.avatar} alt=""/>)}</div><div><strong>{all.length}</strong><span>trajets disponibles maintenant</span></div></div>
       </section>
-      <div className="search-wrap"><SearchBox onSubmit={() => go("explorer")}/></div>
+      <div className="search-wrap"><SearchBox onSubmit={q => { setQuery(q); go("explorer"); }}/></div>
 
       <section className="section routes-section">
         <div className="section-heading">
           <div><span className="eyebrow">Sur la route aujourd’hui</span><h2>Les départs près de chez vous</h2></div>
-          <button className="text-button" onClick={() => go("explorer")}>Voir tous les trajets <Icon name="arrow" size={17}/></button>
-        </div>
-        <div className="ride-grid">{rides.map(ride => <RideCard key={ride.id} ride={ride} onOpen={() => openRide(ride.id)}/>)}</div>
+          <button className="text-button" onClick={() => { setQuery(null); go("explorer"); }}>Voir tous les trajets <Icon name="arrow" size={17}/></button>
+          </div>
+          <div className="ride-grid">{all.slice(0, 3).map(ride => <RideCard key={ride.id} ride={ride} onOpen={() => openRide(ride.id)}/>)}</div>
       </section>
 
       <MoroccoDemoMap onExplore={() => go("explorer")}/>
@@ -267,12 +247,7 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
           <button className="button button-mint" onClick={() => go("explorer")}>Explorer les régions <Icon name="arrow" size={18}/></button>
         </div>
         <div className="region-list">
-          {[
-            ["Casablanca – Settat", "2 840 trajets"],
-            ["Rabat – Salé – Kénitra", "1 960 trajets"],
-            ["Marrakech – Safi", "1 420 trajets"],
-            ["Tanger – Tétouan – Al Hoceïma", "1 180 trajets"],
-          ].map((r, i) => <button key={r[0]}><span>0{i + 1}</span><strong>{r[0]}</strong><em>{r[1]}</em><Icon name="arrow"/></button>)}
+          {top.map((r, i) => <button key={r[0]} onClick={() => go("explorer")}><span>0{i + 1}</span><strong>{r[0]}</strong><em>{r[1]}</em><Icon name="arrow"/></button>)}
         </div>
       </section>
 
@@ -285,95 +260,64 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
         </div>
       </section>
     </main>
-    <footer><Logo/><p>Le covoiturage qui rapproche le Maroc.</p><div><a>À propos</a><a>Sécurité</a><a>Aide</a><a>Conditions</a></div><span>© 2026 Rafiq Maroc</span></footer>
+    <footer><Logo/><p>Le covoiturage qui rapproche le Maroc.</p><div><a onClick={() => setModal({ info: "À propos" })}>À propos</a><a onClick={() => setModal({ info: "Sécurité" })}>Sécurité</a><a onClick={() => setModal({ info: "Aide" })}>Aide</a><a onClick={() => setModal({ info: "Conditions" })}>Conditions</a></div><span>© 2026 Rafiq Maroc</span></footer>
   </>;
 }
 
 function Explorer({ openRide }: { openRide: (id: number) => void }) {
+  const { rides: all, query, setQuery } = useS();
+  const [sort, setSort] = useState<"time" | "price">("time");
+  let list = query ? all.filter(r => r.from === query.from && r.to === query.to && r.seats >= parseInt(query.seats) && (!query.date || r.date === query.date)) : all;
+  list = [...list].sort(sort === "price" ? (a, b) => a.price - b.price : (a, b) => a.time.localeCompare(b.time));
   return <main className="app-page">
     <section className="page-head">
       <div><span className="eyebrow">Explorer le Maroc</span><h1>Où souhaitez-vous aller ?</h1><p>Trouvez le trajet qui vous ressemble parmi les départs disponibles.</p></div>
       <div className="region-count"><strong>12</strong><span>régions<br/>couvertes</span></div>
     </section>
-    <SearchBox compact onSubmit={() => {}}/>
+    <SearchBox compact onSubmit={setQuery}/>
     <section className="explore-layout">
       <div>
-        <div className="results-bar"><p><strong>36 trajets</strong> entre Casablanca et Rabat</p><div><button>Départ aujourd’hui <Icon name="chevron" size={14}/></button><button>Prix le plus bas <Icon name="chevron" size={14}/></button></div></div>
-        <div className="ride-grid list">{rides.concat(rides.slice(0, 1)).map((ride, i) => <RideCard key={`${ride.id}-${i}`} ride={{...ride, id: ride.id + i * 10}} onOpen={() => openRide(ride.id)}/>)}</div>
+        <div className="results-bar"><p><strong>{list.length} trajet{list.length > 1 ? "s" : ""}</strong>{query ? ` · ${query.from} → ${query.to}` : ""}</p><div><button className={sort === "time" ? "active" : ""} onClick={() => setSort("time")}>Départ le plus tôt</button><button className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Prix le plus bas</button></div></div>
+        {list.length ? <div className="ride-grid list">{list.map(ride => <RideCard key={ride.id} ride={ride} onOpen={() => openRide(ride.id)}/>)}</div> : <div className="empty-state"><h2>Aucun trajet trouvé</h2><p>Essayez une autre ville, ou proposez ce trajet vous-même.</p><button className="button button-dark" onClick={() => setQuery(null)}>Voir tous les trajets</button></div>}
       </div>
       <aside className="map-card">
         <div className="map-label start">Casablanca</div><div className="map-label end">Rabat</div>
         <div className="map-route"><span/><i/><b/></div>
-        <div className="map-note"><Icon name="pin" size={18}/><span><strong>36 départs disponibles</strong>sur cet itinéraire aujourd’hui</span></div>
+        <div className="map-note"><Icon name="pin" size={18}/><span><strong>{list.length} départ{list.length > 1 ? "s" : ""} disponible{list.length > 1 ? "s" : ""}</strong>{query ? `${query.from} → ${query.to}` : "sur tout le Maroc"}</span></div>
       </aside>
     </section>
   </main>;
 }
 
-function EmptyPage({ type }: { type: "trajets" | "reservations" }) {
-  const trips = type === "trajets";
-  return <main className="app-page narrow">
-    <section className="page-head"><div><span className="eyebrow">{trips ? "Espace conducteur" : "Vos voyages"}</span><h1>{trips ? "Mes trajets" : "Mes réservations"}</h1><p>{trips ? "Publiez, gérez et retrouvez tous vos départs." : "Suivez vos demandes et vos prochains départs."}</p></div>{trips && <button className="button button-dark"><Icon name="plus" size={17}/> Proposer un trajet</button>}</section>
-    {!trips && <div className="tabs"><button className="active">À venir</button><button>En attente</button><button>Terminés</button><button>Annulés</button></div>}
-    <div className="empty-state">
-      <i><Icon name={trips ? "car" : "calendar"} size={28}/></i>
-      <h2>{trips ? "Votre prochain trajet commence ici" : "Aucune réservation pour le moment"}</h2>
-      <p>{trips ? "Partagez votre route avec des passagers qui vont dans la même direction." : "Trouvez un trajet et réservez votre place en quelques secondes."}</p>
-      <button className="button button-dark">{trips ? "Créer un trajet" : "Explorer les trajets"} <Icon name="arrow" size={17}/></button>
-    </div>
-  </main>;
-}
 
-function Messages() {
-  const [sent, setSent] = useState<string[]>([]);
-  const [text, setText] = useState("");
-  return <main className="app-page narrow">
-    <section className="page-head"><div><span className="eyebrow">Votre communauté</span><h1>Messages</h1><p>Échangez avec vos conducteurs et passagers.</p></div></section>
-    <div className="messages-panel">
-      <aside><div className="message-search"><Icon name="search" size={16}/>Rechercher</div>
-        {[rides[0], rides[1]].map((r, i) => <button key={r.id} className={i === 0 ? "active" : ""}><img src={r.avatar} alt=""/><span><strong>{r.driver}</strong><small>{i === 0 ? "D’accord, à tout à l’heure !" : "Merci pour le trajet."}</small></span>{i === 0 && <i/>}</button>)}
-      </aside>
-      <section className="conversation">
-        <header><img src={rides[0].avatar} alt=""/><div><strong>{rides[0].driver} <Icon name="shield" size={13}/></strong><span>Casablanca → Rabat · Aujourd’hui</span></div></header>
-        <div className="chat">
-          <div className="bubble received">Salam Mehdi, le point de rendez-vous est devant la gare Casa Voyageurs.<time>10:24</time></div>
-          <div className="bubble sent">Parfait, je serai là 10 minutes avant le départ.<time>10:28</time></div>
-          {sent.map((m, i) => <div className="bubble sent" key={i}>{m}<time>Maintenant</time></div>)}
-        </div>
-        <form onSubmit={e => { e.preventDefault(); if (text.trim()) { setSent([...sent, text]); setText(""); } }}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>
-      </section>
-    </div>
-  </main>;
-}
 
 function Profile({ name }: { name: string }) {
+  const { profile, setModal, mine, bookings } = useS();
   return <main className="app-page narrow profile-page">
     <section className="profile-hero">
-      <img src="https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=180&q=85" alt={name}/>
-      <div><span><Icon name="shield" size={14}/> Profil vérifié</span><h1>{name}</h1><p>Casablanca, Maroc · Membre depuis 2023</p></div>
-      <button>Modifier le profil</button>
-      <footer><strong><Icon name="star" size={15}/> 4,9 <small>(28 avis)</small></strong><strong><Icon name="car" size={16}/> 34 trajets</strong><strong><Icon name="users" size={16}/> 76 passagers</strong></footer>
+      <img src={avatarOf(name, profile.photo)} alt={name}/>
+      <div><span><Icon name="shield" size={14}/> Profil vérifié</span><h1>{name}</h1><p>{profile.city}, Maroc · Membre depuis {profile.memberSince}</p></div>
+      <button onClick={() => setModal("profile")}>Modifier le profil</button>
+      <footer><strong><Icon name="star" size={15}/> Membre</strong><strong><Icon name="car" size={16}/> {mine.length} trajet{mine.length > 1 ? "s" : ""}</strong><strong><Icon name="users" size={16}/> {bookings.length} réservation{bookings.length > 1 ? "s" : ""}</strong></footer>
     </section>
     <div className="profile-grid">
-      <section><header><h2>À propos</h2><button>Modifier</button></header><p>Ingénieur passionné par les voyages et les belles rencontres. Ponctuel et toujours partant pour une bonne playlist.</p><div className="info-grid"><div><span>Langues</span><strong>Français · العربية · English</strong></div><div><span>Profession</span><strong>Ingénieur logiciel</strong></div></div><hr/><h3>Mon véhicule</h3><div className="car-info"><i><Icon name="car"/></i><div><strong>Volkswagen Golf 8</strong><span>Gris · 4 places · Climatisation</span></div></div></section>
-      <aside><h2>Confiance & sécurité</h2>{["Identité vérifiée", "Téléphone validé", "Adresse e-mail confirmée"].map(x => <div key={x}><i><Icon name="check" size={15}/></i><span><strong>{x}</strong><small>Information contrôlée</small></span></div>)}</aside>
+      <section><header><h2>À propos</h2><button onClick={() => setModal("profile")}>Modifier</button></header><p>{profile.bio}</p><div className="info-grid"><div><span>Langues</span><strong>Français · العربية · English</strong></div><div><span>Profession</span><strong>{profile.job}</strong></div></div><hr/><h3>Mon véhicule</h3><div className="car-info"><i>{profile.carPhoto ? <img src={profile.carPhoto} alt=""/> : <Icon name="car"/>}</i><div><strong>{profile.carName || "Aucun véhicule"}</strong><span>{profile.carName ? "Véhicule enregistré" : "Ajoutez-le via Modifier le profil"}</span></div></div></section>
+      <aside><h2>Confiance & sécurité</h2>{([["Téléphone vérifié", profile.verified.phone], ["Adresse e-mail confirmée", profile.verified.email], ["Compte Google lié", profile.verified.google]] as [string, boolean][]).filter(x => x[1]).map(x => <div key={x[0]}><i><Icon name="check" size={15}/></i><span><strong>{x[0]}</strong><small>Vérifié</small></span></div>)}</aside>
     </div>
   </main>;
 }
 
-function RideModal({ ride, close }: { ride: typeof rides[number]; close: () => void }) {
-  const [requested, setRequested] = useState(false);
+export function RideModal({ ride, close }: { ride: Ride; close: () => void }) {
   return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
     <div className="ride-modal">
-      <button className="modal-close" onClick={close}><Icon name="close"/></button>
+      <button className="modal-close" onClick={close} aria-label="Fermer"><Icon name="close"/></button>
       <img className="modal-photo" src={ride.image} alt={ride.car}/>
       <div className="modal-content">
         <div className="modal-title"><div><span>{ride.day}</span><h2>{ride.from} <Icon name="arrow" size={22}/> {ride.to}</h2></div><strong>{ride.price} <small>MAD / pers.</small></strong></div>
         <div className="modal-route"><div><span>Départ</span><strong>{ride.detailFrom} · {ride.time}</strong></div><Icon name="arrow"/><div><span>Arrivée</span><strong>{ride.detailTo} · {ride.arrival}</strong></div></div>
-        <div className="modal-driver"><img src={ride.avatar} alt=""/><div><strong>{ride.driver} <Icon name="shield" size={14}/></strong><span><Icon name="star" size={12}/> {ride.rating} · {ride.trips} trajets</span></div><p>{ride.car}</p></div>
+         <div className="modal-driver"><img src={ride.avatar} alt=""/><div><strong>{ride.driver} <Icon name="shield" size={14}/></strong><span>{ride.car}</span></div><p>{ride.car}</p></div>
         <div className="modal-meta"><span><Icon name="users" size={18}/>{ride.seats} places restantes</span><span><Icon name="shield" size={18}/>Profil vérifié</span></div>
-        <button className={requested ? "booking-button success" : "booking-button"} onClick={() => setRequested(true)}>{requested ? <><Icon name="check"/> Demande envoyée</> : "Demander à réserver"}</button>
-        <small className="modal-note">Vous pourrez échanger avec le conducteur après sa confirmation.</small>
+        <BookBox ride={ride}/>
       </div>
     </div>
   </div>;
@@ -382,13 +326,14 @@ function RideModal({ ride, close }: { ride: typeof rides[number]; close: () => v
 export default function App() {
   const [user, setUser] = useState<User | null>(getUser());
   const [page, setPage] = useState<Page>("accueil");
+  useEffect(() => { const h = () => setUser(null); const u = () => setUser(getUser()); window.addEventListener("rafiq-logout", h); window.addEventListener("rafiq-user", u); return () => { window.removeEventListener("rafiq-logout", h); window.removeEventListener("rafiq-user", u); }; }, []);
   const [selectedRide, setSelectedRide] = useState<number | null>(null);
   const go = (next: Page) => { setPage(next); window.scrollTo({ top: 0, behavior: "smooth" }); };
   if (!user) return <AuthPage onAuth={setUser}/>;
   const content = page === "accueil" ? <Home go={go} openRide={setSelectedRide}/> :
     page === "explorer" ? <Explorer openRide={setSelectedRide}/> :
-    page === "trajets" ? <EmptyPage type="trajets"/> :
-    page === "messages" ? <Messages/> :
-    page === "reservations" ? <EmptyPage type="reservations"/> : <Profile name={user.name}/>;
-  return <><Header page={page} onNavigate={go} user={user} onLogout={() => { logout(); setUser(null); setPage("accueil"); }}/>{content}<nav className="mobile-bottom">{navItems.slice(0, 5).map(item => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => go(item.id)}><Icon name={item.icon} size={20}/><span>{item.label}</span></button>)}</nav>{selectedRide !== null && <RideModal ride={rides.find(r => r.id === selectedRide) || rides[0]} close={() => setSelectedRide(null)}/>}</>;
+    page === "trajets" ? <MyTrips openRide={setSelectedRide}/> :
+    page === "messages" ? <MessagesPage/> :
+    page === "reservations" ? <Bookings go={go}/> : <Profile name={user.name}/>;
+    return <Provider user={user}><Header page={page} onNavigate={go} user={user} onLogout={() => { logout(); setUser(null); setPage("accueil"); }}/>{content}<nav className="mobile-bottom">{navItems.slice(0, 5).map(item => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => go(item.id)}><Icon name={item.icon} size={20}/><span>{item.label}</span></button>)}</nav><Overlay selected={selectedRide} close={() => setSelectedRide(null)}/></Provider>;
 }

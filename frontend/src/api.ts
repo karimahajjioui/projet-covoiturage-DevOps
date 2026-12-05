@@ -1,60 +1,55 @@
-const BASE = "/api/users";
 const KEY = "rafiq_token";
-
-export type User = { id: number; name: string; card: string };
+export type User = { id: number; name: string };
 
 function decode(token: string): (User & { exp: number }) | null {
   try {
     const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const json = decodeURIComponent(escape(atob(part)));
-    return JSON.parse(json);
+    return JSON.parse(decodeURIComponent(escape(atob(part))));
   } catch {
     return null;
   }
 }
-
-export function getToken() {
-  return localStorage.getItem(KEY);
-}
-
+export const getToken = () => localStorage.getItem(KEY);
+export const setToken = (t: string) => localStorage.setItem(KEY, t);
 export function getUser(): User | null {
   const token = getToken();
-  if (!token) return null;
-  const payload = decode(token);
-  if (!payload || payload.exp * 1000 < Date.now()) {
-    localStorage.removeItem(KEY);
-    return null;
-  }
-  return { id: payload.id, name: payload.name, card: payload.card };
+  const p = token ? decode(token) : null;
+  if (!p || p.exp * 1000 < Date.now()) { localStorage.removeItem(KEY); return null; }
+  return { id: p.id, name: p.name };
 }
+export function logout() { localStorage.removeItem(KEY); }
 
-export function logout() {
-  localStorage.removeItem(KEY);
-}
+export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
-async function post(path: string, body: object) {
+/** Appel à la gateway : /api/users/..., /api/trips/..., /api/bookings/... */
+export async function api<T = any>(path: string, method = "GET", body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(BASE + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    res = await fetch("/api" + path, {
+      method,
+      headers: { "Content-Type": "application/json", ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error("Serveur injoignable. Vérifiez que users-service est démarré.");
+    throw new ApiError(0, "Serveur injoignable. Vérifiez que les services sont démarrés.");
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Une erreur est survenue");
-  return data;
+  if (res.status === 401 && getToken() && !path.startsWith("/users/login")) { logout(); window.dispatchEvent(new Event("rafiq-logout")); }
+  if (!res.ok) throw new ApiError(res.status, data.error ?? "Une erreur est survenue");
+  return data as T;
 }
 
 export async function login(email: string, password: string): Promise<User> {
-  const { token } = await post("/login", { email, password });
-  localStorage.setItem(KEY, token);
+  const { token } = await api<{ token: string }>("/users/login", "POST", { email, password });
+  setToken(token);
   return getUser()!;
 }
-
-export async function register(name: string, email: string, password: string): Promise<User> {
-  await post("/register", { name, email, password });
+export const getConfig = () => api<{ googleClientId: string | null; devCodes: boolean }>("/users/config");
+export const sendCode = (kind: "email" | "phone", target: string) => api<{ sent: boolean; devCode?: string }>("/users/verify/send", "POST", { kind, target });
+export const checkCode = (kind: "email" | "phone", target: string, code: string) => api<{ proof: string }>("/users/verify/check", "POST", { kind, target, code });
+export const googleAuth = (credential: string) => api<{ token?: string; needsSignup?: boolean; email?: string; name?: string; proof?: string }>("/users/auth/google", "POST", { credential });
+export async function register(payload: Record<string, unknown>, email: string, password: string): Promise<User> {
+  const r = await api<{ token?: string }>("/users/register", "POST", payload);
+  if (r.token) { setToken(r.token); return getUser()!; }
   return login(email, password);
 }
