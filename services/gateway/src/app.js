@@ -31,6 +31,8 @@ app.get('/metrics', async (req, res) => {
 app.patch('/api/trips/:id/seats', (req, res) => {
   res.status(403).json({ error: 'route interne' });
 });
+// La route d'annulation des réservations est interne : seul le service Trajets l'appelle
+app.use('/api/bookings/internal', (req, res) => res.status(403).json({ error: 'route interne' }));
 
 // Redirige les adresses qui commencent par prefix vers le service cible
 function proxy(prefix, target, rewriteTo) {
