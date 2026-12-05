@@ -1,6 +1,8 @@
 const express = require('express');
 const { Pool } = require('pg');
 const amqp = require('amqplib');
+const auth = require('./auth');
+const jwt = require('jsonwebtoken');
 const client = require('prom-client');
 
 const app = express();
@@ -27,15 +29,117 @@ app.get('/metrics', async (req, res) => {
   res.end(await client.register.metrics());
 });
 
-// Les 50 dernières notifications
+// Avec un jeton : mes 50 dernières notifications. Sans jeton : les 50 dernières (comportement d'origine).
 app.get('/notifications', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM notifications ORDER BY id DESC LIMIT 50');
+    let userId = null;
+    const header = req.headers.authorization || '';
+    if (header.startsWith('Bearer ')) {
+      try { userId = jwt.verify(header.slice(7), process.env.JWT_SECRET || 'dev-secret').id; }
+      catch { return res.status(401).json({ error: 'jeton invalide' }); }
+    }
+    const result = userId
+      ? await pool.query('SELECT id, type, message AS text, read, created_at FROM notifications WHERE user_id = $1 ORDER BY id DESC LIMIT 50', [userId])
+      : await pool.query('SELECT * FROM notifications ORDER BY id DESC LIMIT 50');
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
+app.post('/notifications/read', auth, async (req, res) => {
+  await pool.query('UPDATE notifications SET read = TRUE WHERE user_id = $1', [req.user.id]);
+  res.json({ ok: true });
+});
+
+// ---------- Messagerie conducteur / passager ----------
+app.get('/notifications/conversations', auth, async (req, res) => {
+  const r = await pool.query(
+    `SELECT c.*, (SELECT text FROM messages m WHERE m.conv_id = c.id ORDER BY id DESC LIMIT 1) AS last_text,
+            (SELECT COUNT(*) FROM messages m WHERE m.conv_id = c.id AND m.sender_id <> $1 AND NOT m.read)::int AS unread
+     FROM conversations c WHERE c.a_id = $1 OR c.b_id = $1
+     ORDER BY (SELECT MAX(id) FROM messages m WHERE m.conv_id = c.id) DESC NULLS LAST, c.id DESC`, [req.user.id]);
+  res.json(r.rows.map((c) => {
+    const me = c.a_id === req.user.id;
+    return { id: c.id, route: c.route, other_id: me ? c.b_id : c.a_id, other_name: me ? c.b_name : c.a_name, last_text: c.last_text, unread: c.unread };
+  }));
+});
+async function member(req, res) {
+  const r = await pool.query('SELECT * FROM conversations WHERE id = $1 AND (a_id = $2 OR b_id = $2)', [Number(req.params.id) || 0, req.user.id]);
+  if (!r.rows[0]) { res.status(404).json({ error: 'conversation introuvable' }); return null; }
+  return r.rows[0];
+}
+app.get('/notifications/conversations/:id/messages', auth, async (req, res) => {
+  if (!(await member(req, res))) return;
+  res.json((await pool.query('SELECT id, sender_id, text, created_at FROM messages WHERE conv_id = $1 ORDER BY id', [req.params.id])).rows);
+});
+app.post('/notifications/conversations/:id/messages', auth, async (req, res) => {
+  const conv = await member(req, res);
+  if (!conv) return;
+  const text = String((req.body && req.body.text) || '').trim().slice(0, 2000);
+  if (!text) return res.status(400).json({ error: 'message vide' });
+  const r = await pool.query('INSERT INTO messages (conv_id, sender_id, text) VALUES ($1, $2, $3) RETURNING id, sender_id, text, created_at', [req.params.id, req.user.id, text]);
+  push(conv.a_id === req.user.id ? conv.b_id : conv.a_id, 'message', { conv_id: conv.id }); // temps réel pour l'autre personne
+  res.status(201).json(r.rows[0]);
+});
+app.post('/notifications/conversations/:id/read', auth, async (req, res) => {
+  if (!(await member(req, res))) return;
+  await pool.query('UPDATE messages SET read = TRUE WHERE conv_id = $1 AND sender_id <> $2', [req.params.id, req.user.id]);
+  res.json({ ok: true });
+});
+
+// ---------- Temps réel (Server-Sent Events) ----------
+// Chaque navigateur connecté garde une connexion ouverte ; on y « pousse » un signal dès qu'il y a du nouveau.
+const streams = new Map(); // userId -> Set(res)
+function push(userId, event, data = {}) {
+  if (!userId || !streams.has(userId)) return;
+  streams.get(userId).forEach((res) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+}
+// EventSource ne sait pas envoyer d'en-tête Authorization : le jeton passe en paramètre ?token=
+app.get('/notifications/stream', (req, res) => {
+  let user;
+  try { user = jwt.verify(String(req.query.token || ''), process.env.JWT_SECRET || 'dev-secret'); }
+  catch { return res.status(401).json({ error: 'jeton invalide' }); }
+  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders();
+  res.write('retry: 3000\n\n');
+  if (!streams.has(user.id)) streams.set(user.id, new Set());
+  streams.get(user.id).add(res);
+  const beat = setInterval(() => res.write(': ping\n\n'), 25000);
+  req.on('close', () => { clearInterval(beat); streams.get(user.id).delete(res); });
+});
+
+// Transforme un événement RabbitMQ en notifications (une par personne concernée)
+async function handleEvent(event) {
+  const route = event.from_city ? ` (${event.from_city} → ${event.to_city})` : '';
+  const notify = async (userId, message) => {
+    if (!userId) return;
+    await pool.query('INSERT INTO notifications (type, message, user_id) VALUES ($1, $2, $3)', [event.type, message, userId]);
+    push(userId, 'notification');
+  };
+  if (event.type === 'booking.created') {
+    const people = event.passengers ? ` — ${event.passengers} place(s)${event.round_trip ? ', aller-retour' : ''}` : '';
+    await notify(event.driver_id, `${event.user_name} demande à réserver votre trajet${route}${people}`);
+    await notify(event.user_id, `Votre demande est envoyée, le conducteur doit la confirmer${route}`);
+  } else if (event.type === 'booking.confirmed') {
+    await notify(event.user_id, `${event.driver_name || 'Le conducteur'} a confirmé votre réservation${route}`);
+    // La conversation s'ouvre à la confirmation, avec un premier message du conducteur
+    if (event.driver_id) {
+      const c = await pool.query(
+        `INSERT INTO conversations (trip_id, a_id, a_name, b_id, b_name, route) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (trip_id, a_id, b_id) DO UPDATE SET route = EXCLUDED.route RETURNING id`,
+        [event.trip_id, event.driver_id, event.driver_name || 'Conducteur', event.user_id, event.user_name, route.slice(2, -1)]);
+      await pool.query('INSERT INTO messages (conv_id, sender_id, text) VALUES ($1, $2, $3)', [c.rows[0].id, event.driver_id, 'Salam ! Votre réservation est confirmée. À bientôt.']);
+      push(event.user_id, 'message', { conv_id: c.rows[0].id });
+    }
+  } else if (event.type === 'booking.rejected') {
+    await notify(event.user_id, `${event.driver_name || 'Le conducteur'} a refusé votre demande${route}`);
+  } else if (event.type === 'booking.cancelled') {
+    await notify(event.driver_id, `${event.user_name || 'Un passager'} a annulé sa réservation${route}`);
+  } else if (event.type === 'trip.cancelled') {
+    await notify(event.user_id, `Le conducteur a annulé le trajet${route} : votre réservation est annulée`);
+  }
+}
 
 // RabbitMQ met quelques secondes à démarrer : on réessaie
 async function connectRabbit() {
@@ -58,14 +162,9 @@ async function startConsumer() {
   channel.consume(QUEUE, async (msg) => {
     if (!msg) return;
     try {
-      const people = event.passengers
-        ? ` (${event.passengers} passager(s)${event.round_trip ? ', aller-retour' : ''})`
-        : '';
-      const text = event.type === 'booking.created'
-        ? `Nouvelle réservation sur le trajet ${event.trip_id} par ${event.user_name}${people}`
-        : `Réservation annulée sur le trajet ${event.trip_id}`;
-      await pool.query('INSERT INTO notifications (type, message) VALUES ($1, $2)', [event.type, text]);
-      console.log('Notification :', text);
+      const event = JSON.parse(msg.content.toString()); // (absent avant : tous les messages étaient rejetés)
+      await handleEvent(event);
+      console.log('Événement traité :', event.type, event.booking_id);
       channel.ack(msg);
     } catch (err) {
       console.error('Message rejeté :', err.message);
@@ -81,10 +180,18 @@ async function initDb() {
     message TEXT NOT NULL,
     created_at TIMESTAMP DEFAULT NOW()
   )`);
+  await pool.query('ALTER TABLE notifications ADD COLUMN IF NOT EXISTS user_id INTEGER, ADD COLUMN IF NOT EXISTS read BOOLEAN NOT NULL DEFAULT FALSE');
+  await pool.query('CREATE INDEX IF NOT EXISTS notifications_user ON notifications (user_id, id DESC)');
+  await pool.query(`CREATE TABLE IF NOT EXISTS conversations (
+    id SERIAL PRIMARY KEY, trip_id INTEGER NOT NULL, a_id INTEGER NOT NULL, a_name TEXT NOT NULL,
+    b_id INTEGER NOT NULL, b_name TEXT NOT NULL, route TEXT, UNIQUE (trip_id, a_id, b_id))`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS messages (
+    id SERIAL PRIMARY KEY, conv_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL, text TEXT NOT NULL, read BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP DEFAULT NOW())`);
   // Le consommateur démarre en arrière-plan : /health répond tout de suite
   if (process.env.RABBITMQ_URL) {
     startConsumer().catch((err) => console.error(err.message));
   }
 }
 
-module.exports = { app, initDb };
+module.exports = { app, initDb, handleEvent, push };
