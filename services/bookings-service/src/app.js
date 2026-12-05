@@ -20,21 +20,17 @@ app.use((req, res, next) => {
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const TRIPS_URL = process.env.TRIPS_SERVICE_URL || 'http://localhost:3002';
+// Clé partagée pour les appels de service à service (ex. trips-service -> bookings-service)
+const INTERNAL_KEY = process.env.INTERNAL_KEY || process.env.JWT_SECRET || 'dev-secret';
 
-const { calculateTotal, CARD_PERCENT, MAX_PASSENGERS } = require('./pricing');
+const { calculateTotal, MAX_PASSENGERS } = require('./pricing');
 
 async function getTrip(id) {
   const r = await fetch(`${TRIPS_URL}/trips/${id}`);
   if (!r.ok) return null;
   const t = await r.json();
-  return { id: t.id, price: Number(t.price) };
-}
-
-// null = code invalide, 0 = pas de code
-async function getCodePercent(code) {
-  if (!code) return 0;
-  const r = await pool.query('SELECT percent FROM promo_codes WHERE code = $1 AND active = TRUE', [String(code).trim().toUpperCase()]);
-  return r.rows.length ? r.rows[0].percent : null;
+  return { id: t.id, price: Number(t.price), driver_id: t.driver_id, driver_name: t.driver_name, seats_available: t.seats_available, from_city: t.from_city, to_city: t.to_city,
+    date: t.date, depart_time: t.depart_time, status: t.status || 'open' };
 }
 
 // Vérifie la demande et calcule le prix
@@ -47,23 +43,20 @@ async function buildQuote(body, user) {
   if (!body.trip_id) return { status: 400, error: 'trip_id obligatoire' };
   const out = await getTrip(body.trip_id);
   if (!out) return { status: 404, error: 'trajet aller introuvable' };
+  if (out.status !== 'open') return { status: 409, error: "ce trajet n'est plus disponible" };
+  if (out.driver_id === user.id) return { status: 400, error: 'vous ne pouvez pas réserver votre propre trajet' };
   let ret = null;
   if (body.return_trip_id) {
     ret = await getTrip(body.return_trip_id);
     if (!ret) return { status: 404, error: 'trajet retour introuvable' };
   }
-  const codePercent = await getCodePercent(body.code);
-  if (codePercent === null) return { status: 400, error: 'code de réduction invalide' };
   const quote = calculateTotal({
     outPrice: out.price,
     returnPrice: ret ? ret.price : null,
     adults,
-    children,
-    cardPercent: CARD_PERCENT[user.card] || 0,
-    codePercent
+    children
   });
-  return { adults, children, out, ret, quote, code: body.code ?
-    String(body.code).trim().toUpperCase() : null };
+  return { adults, children, out, ret, quote };
 }
 
 app.post('/bookings/quote', auth, async (req, res) => {
@@ -98,30 +91,21 @@ app.post('/bookings', auth, async (req, res) => {
     const r = await buildQuote(req.body, req.user);
     if (r.error) return res.status(r.status).json({ error: r.error });
     const seats = r.adults + r.children;
+    if (r.out.seats_available < seats) return res.status(409).json({ error: 'plus assez de places sur ce trajet' });
+    const already = await pool.query("SELECT 1 FROM bookings WHERE user_id = $1 AND trip_id = $2 AND status IN ('pending', 'confirmed')", [req.user.id, r.out.id]);
+    if (already.rows.length) return res.status(409).json({ error: 'vous avez déjà une réservation pour ce trajet' });
 
-    const outRes = await changeSeats(r.out.id, -seats);
-    if (!outRes.ok) return res.status(409).json({ error: 'plus assez de places sur le trajet aller' });
-    if (r.ret) {
-      const retRes = await changeSeats(r.ret.id, -seats);
-      if (!retRes.ok) {
-        await changeSeats(r.out.id, seats); // on rend les places de l'aller
-        return res.status(409).json({ error: 'plus assez de places sur le trajet retour' });
-      }
-    }
-
-    try {
-      const result = await pool.query(
-        `INSERT INTO bookings (trip_id, return_trip_id, user_id, adults, children, total_price, discount_code)
-        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [r.out.id, r.ret ? r.ret.id : null, req.user.id, r.adults, r.children, r.quote.total, r.code]
-      );
-      events.publish({ type: 'booking.created', booking_id: result.rows[0].id, trip_id: r.out.id, user_id: req.user.id, user_name: req.user.name, passengers: seats, round_trip: Boolean(r.ret) });
-      res.status(201).json(result.rows[0]);
-    } catch (err) {
-      await changeSeats(r.out.id, seats);
-      if (r.ret) await changeSeats(r.ret.id, seats);
-      res.status(500).json({ error: err.message });
-    }
+    // La demande est « en attente » : les places ne sont retirées que lorsque le conducteur confirme.
+    const result = await pool.query(
+      `INSERT INTO bookings (trip_id, return_trip_id, user_id, adults, children, total_price, status,
+                             driver_id, user_name, from_city, to_city, trip_date, depart_time)
+       VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12) RETURNING *`,
+      [r.out.id, r.ret ? r.ret.id : null, req.user.id, r.adults, r.children, r.quote.total,
+       r.out.driver_id, req.user.name, r.out.from_city, r.out.to_city, r.out.date, r.out.depart_time]
+    );
+    events.publish({ type: 'booking.created', booking_id: result.rows[0].id, trip_id: r.out.id, user_id: req.user.id, user_name: req.user.name,
+      passengers: seats, round_trip: Boolean(r.ret), driver_id: r.out.driver_id, driver_name: r.out.driver_name, from_city: r.out.from_city, to_city: r.out.to_city });
+    res.status(201).json(result.rows[0]);
   } catch (err) {
     res.status(502).json({ error: 'service trajets indisponible' });
   }
@@ -137,6 +121,54 @@ app.get('/bookings/me', auth, async (req, res) => {
   }
 });
 
+// Réservations reçues sur mes trajets (conducteur)
+app.get('/bookings/received', auth, async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM bookings WHERE driver_id = $1 ORDER BY created_at DESC', [req.user.id]);
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Le conducteur confirme ou refuse une demande en attente
+async function decide(req, res, accept) {
+  try {
+    const found = await pool.query("SELECT * FROM bookings WHERE id = $1 AND driver_id = $2 AND status = 'pending'", [Number(req.params.id) || 0, req.user.id]);
+    const b = found.rows[0];
+    if (!b) return res.status(404).json({ error: 'demande introuvable ou déjà traitée' });
+    const seats = b.adults + b.children;
+    if (accept) {
+      const outRes = await changeSeats(b.trip_id, -seats);
+      if (!outRes.ok) return res.status(409).json({ error: 'plus assez de places pour confirmer cette demande' });
+      if (b.return_trip_id) {
+        const retRes = await changeSeats(b.return_trip_id, -seats);
+        if (!retRes.ok) { await changeSeats(b.trip_id, seats); return res.status(409).json({ error: 'plus assez de places sur le trajet retour' }); }
+      }
+    }
+    const upd = await pool.query('UPDATE bookings SET status = $2 WHERE id = $1 RETURNING *', [b.id, accept ? 'confirmed' : 'rejected']);
+    events.publish({ type: accept ? 'booking.confirmed' : 'booking.rejected', booking_id: b.id, trip_id: b.trip_id, user_id: b.user_id, user_name: b.user_name,
+      driver_id: b.driver_id, driver_name: req.user.name, from_city: b.from_city, to_city: b.to_city });
+    res.json(upd.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+app.patch('/bookings/:id/confirm', auth, (req, res) => decide(req, res, true));
+app.patch('/bookings/:id/reject', auth, (req, res) => decide(req, res, false));
+
+// Appelé par trips-service quand un conducteur supprime son trajet : on annule les réservations et on prévient les passagers
+app.post('/bookings/internal/trips/:id/cancelled', async (req, res) => {
+  if (req.headers['x-internal-key'] !== INTERNAL_KEY) return res.status(403).json({ error: 'interdit' });
+  try {
+    const result = await pool.query('DELETE FROM bookings WHERE trip_id = $1 RETURNING *', [Number(req.params.id) || 0]);
+    result.rows.forEach((b) => events.publish({ type: 'trip.cancelled', booking_id: b.id, trip_id: b.trip_id, user_id: b.user_id, driver_id: b.driver_id, from_city: b.from_city, to_city: b.to_city }));
+    res.json({ cancelled: result.rows.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Annuler une réservation
 app.delete('/bookings/:id', auth, async (req, res) => {
   try {
@@ -147,9 +179,12 @@ app.delete('/bookings/:id', auth, async (req, res) => {
     if (result.rows.length === 0) return res.status(404).json({ error: 'réservation introuvable' });
     const b = result.rows[0];
     const seats = b.adults + b.children;
-    await changeSeats(b.trip_id, seats);
-    if (b.return_trip_id) await changeSeats(b.return_trip_id, seats);
-    events.publish({ type: 'booking.cancelled', booking_id: b.id, trip_id: b.trip_id, user_id: req.user.id });
+    if (b.status === 'confirmed') {
+      await changeSeats(b.trip_id, seats);
+      if (b.return_trip_id) await changeSeats(b.return_trip_id, seats);
+    }
+    if (b.status !== 'rejected') events.publish({ type: 'booking.cancelled', booking_id: b.id, trip_id: b.trip_id, user_id: req.user.id, user_name: req.user.name,
+      driver_id: b.driver_id, from_city: b.from_city, to_city: b.to_city });
     res.json({ message: 'réservation annulée' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -168,13 +203,14 @@ async function initDb() {
     ADD COLUMN IF NOT EXISTS adults INTEGER NOT NULL DEFAULT 1,
     ADD COLUMN IF NOT EXISTS children INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS total_price NUMERIC,
-    ADD COLUMN IF NOT EXISTS discount_code TEXT`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS promo_codes (
-    code TEXT PRIMARY KEY,
-    percent INTEGER NOT NULL,
-    active BOOLEAN NOT NULL DEFAULT TRUE
-    )`);
-  await pool.query("INSERT INTO promo_codes (code, percent) VALUES ('YALLA10', 10) ON CONFLICT DO NOTHING"); 
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'confirmed',
+    ADD COLUMN IF NOT EXISTS driver_id INTEGER,
+    ADD COLUMN IF NOT EXISTS user_name TEXT,
+    ADD COLUMN IF NOT EXISTS from_city TEXT,
+    ADD COLUMN IF NOT EXISTS to_city TEXT,
+    ADD COLUMN IF NOT EXISTS trip_date TEXT,
+    ADD COLUMN IF NOT EXISTS depart_time TEXT`);
+  await pool.query('DROP TABLE IF EXISTS promo_codes'); // codes promo supprimés du projet 
   events.connect();
 }
 
