@@ -46,6 +46,17 @@ services:
       PORT: 3001
       DATABASE_URL: postgres://app:${DB_PASSWORD}@users-db:5432/users
       JWT_SECRET: ${JWT_SECRET}
+      REQUIRE_VERIFICATION: ${REQUIRE_VERIFICATION:-true}
+      DEV_CODES: ${DEV_CODES:-true}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      TWILIO_SID: ${TWILIO_SID:-}
+      TWILIO_TOKEN: ${TWILIO_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
     depends_on:
       - users-db
   trips-service:
@@ -56,6 +67,7 @@ services:
       PORT: 3002
       DATABASE_URL: postgres://app:${DB_PASSWORD}@trips-db:5432/trips
       JWT_SECRET: ${JWT_SECRET}
+      BOOKINGS_SERVICE_URL: http://bookings-service:3003
     depends_on:
       - trips-db
   bookings-service:
@@ -79,6 +91,7 @@ services:
     environment:
       PORT: 3004
       DATABASE_URL: postgres://app:${DB_PASSWORD}@notifications-db:5432/notifications
+      JWT_SECRET: ${JWT_SECRET}
       RABBITMQ_URL: amqp://app:${RABBITMQ_PASSWORD}@rabbitmq:5672
     depends_on:
       - notifications-db
@@ -98,6 +111,12 @@ services:
       - trips-service
       - bookings-service
       - notifications-service
+  frontend:
+    build: ./frontend
+    ports:
+      - '3000:80'
+    depends_on:
+      - gateway
 volumes:
   users-data:
   trips-data:
