@@ -1,6 +1,6 @@
 import { ChangeEvent, createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError, getToken, logout, setToken, type User } from "./api";
-import RideModal, { CityOptions, Icon, RideCard } from "./App";
+import { CityOptions, Icon, RideCard, RideModal } from "./App";
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
