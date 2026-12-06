@@ -2,6 +2,7 @@ import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { api, checkCode, getConfig, getUser, googleAuth, login, register, sendCode, setToken, type User } from "./api";
 import { PhotoPick } from "./features";
 import { CityOptions } from "./App";
+import { DateSelect, todayISO, yearsFromNow } from "./DateSelect";
 
 const STEPS = ["Compte", "Identité", "Téléphone", "E-mail", "Profil", "Validation"];
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Erreur");
@@ -110,8 +111,8 @@ export default function AuthPage({ onAuth }: { onAuth: (u: User) => void }) {
           {L("Confirmer le mot de passe", <input required type="password" value={f.confirm} onChange={e => set("confirm", e.target.value)}/>)}</>}
         {step === 1 && <><h2>Qui êtes-vous ?</h2>{google && <Done text={`Compte Google : ${f.email}`}/>}
           <div className="fm-row">{L("Prénom", <input required value={f.first} onChange={e => set("first", e.target.value)}/>)}{L("Nom", <input required value={f.last} onChange={e => set("last", e.target.value)}/>)}</div>
-          <div className="fm-row">{L("Date de naissance", <input required type="date" value={f.birth} max={new Date().toISOString().slice(0, 10)} onChange={e => set("birth", e.target.value)}/>)}
-            {L("Genre", <select required value={f.gender} onChange={e => set("gender", e.target.value)}><option value="">Choisir</option><option>Femme</option><option>Homme</option></select>)}</div>
+          {L("Date de naissance", <DateSelect desc value={f.birth} min={yearsFromNow(-110)} max={todayISO(0)} onChange={v => set("birth", v)}/>)}
+          <div className="fm-row">{L("Genre", <select required value={f.gender} onChange={e => set("gender", e.target.value)}><option value="">Choisir</option><option>Femme</option><option>Homme</option></select>)}</div>
           {L("Ville", <select value={f.city} onChange={e => set("city", e.target.value)}><CityOptions/></select>)}</>}
         {step === 2 && <><h2>Vérifiez votre téléphone</h2><p className="auth-sub">Un numéro vérifié rassure les autres membres.</p>
           {L("Numéro marocain", <input required value={f.phone} disabled={!!proof.phone} onChange={e => set("phone", e.target.value)} placeholder="+212 6 12 34 56 78"/>)}
