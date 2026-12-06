@@ -1,7 +1,7 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
 import { pl } from "./i18n";
-import { Bookings, BookBox, LangMenu, MessagesPage, MyTrips, NotifMenu, Overlay, Provider, avatarOf, useS, type Query, type Ride } from "./features";
+import { Bookings, BookBox, LangMenu, MessagesPage, MyTrips, NotifMenu, Overlay, Provider, avatarOf, useCanDrive, useS, type Query, type Ride } from "./features";
 import { getUser, logout, type User } from "./api";
 
 type Page = "accueil" | "explorer" | "trajets" | "messages" | "reservations" | "profil";
@@ -114,11 +114,12 @@ function Logo() {
 function Header({ page, onNavigate, user, onLogout }: { page: Page; onNavigate: (p: Page) => void; user: User; onLogout: () => void }) {
   const [mobile, setMobile] = useState(false);
   const { unread, profile } = useS();
+  const canDrive = useCanDrive();
   return <header className="header">
     <div className="header-inner">
       <Logo />
       <nav className={mobile ? "main-nav open" : "main-nav"}>
-        {navItems.map(item => <button key={item.id} onClick={() => { onNavigate(item.id); setMobile(false); }} className={page === item.id ? "active" : ""}><Icon name={item.icon} size={17}/>{item.label}{item.id === "messages" && unread > 0 && <i>{unread}</i>}</button>)}
+        {navItems.filter(item => canDrive || item.id !== "trajets").map(item => <button key={item.id} onClick={() => { onNavigate(item.id); setMobile(false); }} className={page === item.id ? "active" : ""}><Icon name={item.icon} size={17}/>{item.label}{item.id === "messages" && unread > 0 && <i>{unread}</i>}</button>)}
       </nav>
       <div className="header-actions">
         <LangMenu/>
@@ -213,6 +214,7 @@ function MoroccoDemoMap({ onExplore }: { onExplore: () => void }) {
 
 function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) => void }) {
   const { setQuery, setModal, rides: all } = useS();
+  const canDrive = useCanDrive();
   const counts: Record<string, number> = {}; all.forEach(r => { counts[r.from] = (counts[r.from] || 0) + 1; });
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => [c, pl(n, "trajet")]);
   return <>
@@ -226,7 +228,7 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
           <p>Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.</p>
           <div className="hero-actions">
             <button className="button button-light" onClick={() => go("explorer")}>Trouver un trajet <Icon name="arrow" size={18}/></button>
-            <button className="button button-ghost" onClick={() => setModal("ride")}><Icon name="plus" size={18}/> Proposer un trajet</button>
+            {canDrive && <button className="button button-ghost" onClick={() => setModal("ride")}><Icon name="plus" size={18}/> Proposer un trajet</button>}
           </div>
         </div>
         <div className="social-proof"><div className="avatar-stack">{all.slice(0, 3).map(r => <img key={r.id} src={r.avatar} alt=""/>)}</div><div><strong>{all.length}</strong><span>trajets disponibles maintenant</span></div></div>
@@ -270,6 +272,7 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
 
 function Explorer({ openRide }: { openRide: (id: number) => void }) {
   const { rides: all, query, setQuery } = useS();
+  const canDrive = useCanDrive();
   const [sort, setSort] = useState<"time" | "price">("time");
   let list = query ? all.filter(r => r.from === query.from && r.to === query.to && r.seats >= parseInt(query.seats) && (!query.date || r.date === query.date)) : all;
   list = [...list].sort(sort === "price" ? (a, b) => a.price - b.price : (a, b) => a.time.localeCompare(b.time));
@@ -282,7 +285,7 @@ function Explorer({ openRide }: { openRide: (id: number) => void }) {
     <section className="explore-layout">
       <div>
         <div className="results-bar"><p><strong>{pl(list.length, "trajet")}</strong>{query ? ` · ${query.from} → ${query.to}` : ""}</p><div><button className={sort === "time" ? "active" : ""} onClick={() => setSort("time")}>Départ le plus tôt</button><button className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Prix le plus bas</button></div></div>
-        {list.length ? <div className="ride-grid list">{list.map(ride => <RideCard key={ride.id} ride={ride} onOpen={() => openRide(ride.id)}/>)}</div> : <div className="empty-state"><h2>Aucun trajet trouvé</h2><p>Essayez une autre ville, ou proposez ce trajet vous-même.</p><button className="button button-dark" onClick={() => setQuery(null)}>Voir tous les trajets</button></div>}
+        {list.length ? <div className="ride-grid list">{list.map(ride => <RideCard key={ride.id} ride={ride} onOpen={() => openRide(ride.id)}/>)}</div> : <div className="empty-state"><h2>Aucun trajet trouvé</h2><p>{canDrive ? "Essayez une autre ville, ou proposez ce trajet vous-même." : "Essayez une autre ville ou une autre date."}</p><button className="button button-dark" onClick={() => setQuery(null)}>Voir tous les trajets</button></div>}
       </div>
       <aside className="map-card">
         <div className="map-label start">Casablanca</div><div className="map-label end">Rabat</div>
@@ -328,6 +331,11 @@ export function RideModal({ ride, close }: { ride: Ride; close: () => void }) {
   </div>;
 }
 
+function MobileNav({ page, go }: { page: Page; go: (p: Page) => void }) {
+  const canDrive = useCanDrive();
+  return <nav className="mobile-bottom">{navItems.filter(item => canDrive || item.id !== "trajets").slice(0, 5).map(item => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => go(item.id)}><Icon name={item.icon} size={20}/><span>{item.label}</span></button>)}</nav>;
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(getUser());
   const [page, setPage] = useState<Page>("accueil");
@@ -341,5 +349,5 @@ export default function App() {
     page === "trajets" ? <MyTrips openRide={setSelectedRide}/> :
     page === "messages" ? <MessagesPage/> :
     page === "reservations" ? <Bookings go={go}/> : <Profile name={user.name}/>;
-    return <Provider user={user}><Header page={page} onNavigate={go} user={user} onLogout={() => { logout(); setUser(null); setPage("accueil"); }}/>{content}<nav className="mobile-bottom">{navItems.slice(0, 5).map(item => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => go(item.id)}><Icon name={item.icon} size={20}/><span>{item.label}</span></button>)}</nav><Overlay selected={selectedRide} close={() => setSelectedRide(null)}/></Provider>;
+        return <Provider user={user}><Header page={page} onNavigate={go} user={user} onLogout={() => { logout(); setUser(null); setPage("accueil"); }}/>{content}<MobileNav page={page} go={go}/><Overlay selected={selectedRide} close={() => setSelectedRide(null)}/></Provider>;
 }
