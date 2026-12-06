@@ -69,7 +69,7 @@ app.post('/notifications/conversations', auth, async (req, res) => {
   const other = Number(req.body && req.body.user_id);
   const name = String((req.body && req.body.name) || 'Membre').slice(0, 80);
   if (!Number.isInteger(other) || other <= 0 || other === req.user.id) return res.status(400).json({ error: 'destinataire invalide' });
-  const existing = await pool.query('SELECT id FROM conversations WHERE trip_id = 0 AND ((a_id = $1 AND b_id = $2) OR (a_id = $2 AND b_id = $1))', [req.user.id, other]);
+  const existing = await pool.query('SELECT id FROM conversations WHERE (a_id = $1 AND b_id = $2) OR (a_id = $2 AND b_id = $1) ORDER BY id LIMIT 1', [req.user.id, other]);
   if (existing.rows[0]) return res.json({ id: existing.rows[0].id });
   const created = await pool.query(
     "INSERT INTO conversations (trip_id, a_id, a_name, b_id, b_name, route) VALUES (0, $1, $2, $3, $4, 'Discussion directe') RETURNING id",
@@ -139,9 +139,9 @@ async function handleEvent(event) {
     if (event.driver_id) {
       const c = await pool.query(
         `INSERT INTO conversations (trip_id, a_id, a_name, b_id, b_name, route) VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (trip_id, a_id, b_id) DO UPDATE SET route = EXCLUDED.route RETURNING id`,
+         ON CONFLICT ((LEAST(a_id, b_id)), (GREATEST(a_id, b_id))) DO UPDATE SET route = EXCLUDED.route RETURNING id`,
         [event.trip_id, event.driver_id, event.driver_name || 'Conducteur', event.user_id, event.user_name, route.slice(2, -1)]);
-      await pool.query('INSERT INTO messages (conv_id, sender_id, text) VALUES ($1, $2, $3)', [c.rows[0].id, event.driver_id, 'Salam ! Votre réservation est confirmée. À bientôt.']);
+      await pool.query('INSERT INTO messages (conv_id, sender_id, text) VALUES ($1, $2, $3)', [c.rows[0].id, event.driver_id, `Salam ! Votre réservation est confirmée${route}. À bientôt.`]);
       push(event.user_id, 'message', { conv_id: c.rows[0].id });
     }
   } else if (event.type === 'booking.rejected') {
@@ -200,7 +200,17 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS messages (
     id SERIAL PRIMARY KEY, conv_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
     sender_id INTEGER NOT NULL, text TEXT NOT NULL, read BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP DEFAULT NOW())`);
-  // Le consommateur démarre en arrière-plan : /health répond tout de suite
+  // Une seule conversation par paire de personnes (quel que soit le trajet) : on fusionne les doublons existants...
+  await pool.query(`UPDATE messages m SET conv_id = k.keep_id FROM (
+    SELECT c.id AS dup_id, (SELECT MIN(x.id) FROM conversations x
+      WHERE LEAST(x.a_id, x.b_id) = LEAST(c.a_id, c.b_id) AND GREATEST(x.a_id, x.b_id) = GREATEST(c.a_id, c.b_id)) AS keep_id
+    FROM conversations c) k
+    WHERE m.conv_id = k.dup_id AND k.keep_id <> k.dup_id`);
+  await pool.query(`DELETE FROM conversations c USING conversations k
+    WHERE k.id < c.id AND LEAST(k.a_id, k.b_id) = LEAST(c.a_id, c.b_id) AND GREATEST(k.a_id, k.b_id) = GREATEST(c.a_id, c.b_id)`);
+  // ... et on interdit d'en recréer
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS conversations_pair ON conversations (LEAST(a_id, b_id), GREATEST(a_id, b_id))');  
+    // Le consommateur démarre en arrière-plan : /health répond tout de suite
   if (process.env.RABBITMQ_URL) {
     startConsumer().catch((err) => console.error(err.message));
   }
