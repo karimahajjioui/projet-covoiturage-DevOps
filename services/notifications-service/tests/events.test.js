@@ -21,6 +21,13 @@ test('booking.confirmed : notifie le passager et ouvre la conversation avec un m
   expect(inserts(/INSERT INTO conversations/)).toHaveLength(1);
   expect(inserts(/INSERT INTO messages/)).toHaveLength(1);
 });
+test('booking.confirmed : une seule conversation par paire de personnes, quel que soit le trajet', async () => {
+  await handleEvent({ type: 'booking.confirmed', trip_id: 9, user_id: 2, user_name: 'Sara', driver_id: 1, driver_name: 'Yassine', from_city: 'Fès', to_city: 'Rabat' });
+  await handleEvent({ type: 'booking.confirmed', trip_id: 10, user_id: 2, user_name: 'Sara', driver_id: 1, driver_name: 'Yassine', from_city: 'Rabat', to_city: 'Fès' });
+  const sql = inserts(/INSERT INTO conversations/);
+  expect(sql).toHaveLength(2);
+  sql.forEach((c) => expect(c[0]).toMatch(/ON CONFLICT \(\(LEAST\(a_id, b_id\)\), \(GREATEST\(a_id, b_id\)\)\)/));
+});
 test('booking.rejected notifie le passager', async () => {
   await handleEvent({ type: 'booking.rejected', user_id: 2, driver_name: 'Yassine', from_city: 'Fès', to_city: 'Rabat' });
   expect(inserts(/INSERT INTO notifications/)[0][1][1]).toMatch(/refusé/);
