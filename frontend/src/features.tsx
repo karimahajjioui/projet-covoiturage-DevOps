@@ -10,7 +10,8 @@ type Notif = { id: number; text: string; created_at: string; read: boolean };
 type Conv = { id: number; route: string; other_id: number; other_name: string; last_text: string | null; unread: number };
 type Msg = { id: number; sender_id: number; text: string; created_at: string };
 export type Profile = { photo: string; carPhoto: string; carName: string; bio: string; city: string; job: string; phone: string; email: string; memberSince: string; verified: { email: boolean; phone: boolean; google: boolean } };
-type Modal = null | "ride" | "profile" | { info: string };
+type Modal = null | "ride" | "profile" | { info: string } | { user: { id: number; name: string } };
+type PublicProfile = { id: number; name: string; city: string | null; job: string | null; bio: string | null; car_name: string | null; email_verified: boolean; phone_verified: boolean; google: boolean; created_at: string };
 
 const D: [string, string, string][] = [
   ["Accueil", "Home", "الرئيسية"], ["Explorer", "Explore", "استكشاف"], ["Mes trajets", "My trips", "رحلاتي"], ["Messages", "Messages", "الرسائل"], ["Réservations", "Bookings", "الحجوزات"],
@@ -60,6 +61,7 @@ const toProfile = (u: any): Profile => ({ photo: u.photo || "", carPhoto: u.car_
 
 type Ctx = {
   user: User; profile: Profile; rides: Ride[]; mine: Ride[]; bookings: Booking[]; requests: Booking[]; notifs: Notif[]; convs: Conv[]; unread: number; lang: Lang;
+  focusConv: number | null; viewProfile: (id: number, name: string) => void; startChat: (id: number, name: string) => Promise<void>;
   query: Query | null; setQuery: (q: Query | null) => void; modal: Modal; setModal: (m: Modal) => void;
   book: (r: Ride, passengers: number) => Promise<void>; decide: (id: number, accept: boolean) => Promise<void>; cancelBooking: (id: number) => Promise<void>;
   addRide: (b: Record<string, unknown>) => Promise<void>; delRide: (id: number) => Promise<void>;
@@ -80,6 +82,7 @@ export function Provider({ user, children }: { user: User; children: ReactNode }
   const [lang, setLangS] = useState<Lang>(() => (localStorage.getItem("rafiq_lang") as Lang) || "fr");
   const [query, setQuery] = useState<Query | null>(null);
   const [modal, setModal] = useState<Modal>(null);
+  const [focusConv, setFocusConv] = useState<number | null>(null);
   const [tmsg, setTmsg] = useState("");
   const [fatal, setFatal] = useState("");
   const toast = (t: string) => { setTmsg(t); setTimeout(() => setTmsg(""), 3500); };
@@ -124,7 +127,15 @@ export function Provider({ user, children }: { user: User; children: ReactNode }
   if (!profile) return <div className="boot">{fatal ? <><p>{fatal}</p><button className="auth-submit" onClick={refresh}>Réessayer</button><button className="logout" onClick={() => { logout(); window.dispatchEvent(new Event("rafiq-logout")); }}>Déconnexion</button></> : "Chargement…"}</div>;
 
   const api2: Ctx = {
-    user, profile, lang, query, setQuery, modal, setModal, toast, refresh, bookings, requests, notifs, convs,
+        user, profile, lang, query, setQuery, modal, setModal, toast, refresh, focusConv,
+    viewProfile: (id, name) => setModal({ user: { id, name } }),
+    startChat: async (id, name) => {
+      try {
+        const c = await api<{ id: number }>("/notifications/conversations", "POST", { user_id: id, name });
+        await refresh(); setModal(null); setFocusConv(c.id);
+        window.dispatchEvent(new CustomEvent("rafiq-nav", { detail: "messages" }));
+      } catch (e) { toast(e instanceof Error ? e.message : "Erreur"); }
+    }, bookings, requests, notifs, convs,
     rides: trips.map(t => toRide(t, user.id)), mine: mineT.map(t => toRide(t, user.id)),
     unread: convs.reduce((a, c) => a + c.unread, 0),
     book: (r, passengers) => guard(() => api("/bookings", "POST", { trip_id: r.id, adults: passengers, children: 0 }), "Demande envoyée au conducteur ✓"),
@@ -220,6 +231,19 @@ function ProfileForm({ close }: { close: () => void }) {
     {err && <div className="auth-error">{err}</div>}
     <button className="auth-submit" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</button></form></Shell>;
 }
+function ProfileView({ id, name, close }: { id: number; name: string; close: () => void }) {
+  const { user, startChat } = useS(); const [p, setP] = useState<PublicProfile | null>(null); const [err, setErr] = useState("");
+  useEffect(() => { api<PublicProfile>(`/users/profile/${id}`).then(setP).catch(e => setErr(e instanceof Error ? e.message : "Erreur")); }, [id]);
+  const badges = p ? ([["Téléphone vérifié", p.phone_verified], ["E-mail vérifié", p.email_verified], ["Compte Google lié", p.google]] as [string, boolean][]).filter(b => b[1]) : [];
+  return <Shell title={p?.name || name} close={close}>
+    <div className="pv-head"><img src={photoUrl(id)} alt=""/><div><strong>{p?.name || name}</strong><span>{[p?.job, p?.city].filter(Boolean).join(" · ") || "Membre rafiq."}</span>{p && <small>Membre depuis {String(p.created_at).slice(0, 4)}</small>}</div></div>
+    {err && <div className="auth-error">{err}</div>}
+    {badges.length > 0 && <div className="pv-badges">{badges.map(b => <span key={b[0]}><Icon name="check" size={13}/> {b[0]}</span>)}</div>}
+    {p?.bio && <p className="fm-p">{p.bio}</p>}
+    {p?.car_name && <p className="fm-p"><Icon name="car" size={15}/> {p.car_name}</p>}
+    {id !== user.id && <button className="auth-submit" onClick={() => startChat(id, p?.name || name)}>Envoyer un message</button>}
+  </Shell>;
+}
 
 const INFO: Record<string, string[]> = {
   "À propos": ["rafiq. est une plateforme de covoiturage pensée pour tous les citoyens, dans les 12 régions du Maroc.", "Notre mission : rendre les déplacements plus simples, moins chers et plus humains."],
@@ -234,16 +258,18 @@ export function Overlay({ selected, close }: { selected: number | null; close: (
     {ride && <RideModal ride={ride} close={close}/>}
     {modal === "ride" && <RideForm close={() => setModal(null)}/>}
     {modal === "profile" && <ProfileForm close={() => setModal(null)}/>}
-    {modal && typeof modal === "object" && <Shell title={modal.info} close={() => setModal(null)}>{INFO[modal.info]?.map(p => <p key={p} className="fm-p">{p}</p>)}</Shell>}
+    {modal && typeof modal === "object" && "user" in modal && <ProfileView id={modal.user.id} name={modal.user.name} close={() => setModal(null)}/>}
+    {modal && typeof modal === "object" && "info" in modal && <Shell title={modal.info} close={() => setModal(null)}>{INFO[modal.info]?.map(p => <p key={p} className="fm-p">{p}</p>)}</Shell>}
   </>;
 }
 
 export function MessagesPage() {
-  const { convs, readConv, refresh, user } = useS();
-  const [active, setActive] = useState<number | undefined>(convs[0]?.id); const [msgs, setMsgs] = useState<Msg[]>([]);
+  const { convs, readConv, refresh, user, focusConv, viewProfile } = useS();
+  const [active, setActive] = useState<number | undefined>(focusConv ?? convs[0]?.id); const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState(""); const [q, setQ] = useState(""); const end = useRef<HTMLDivElement>(null);
   const c = convs.find(x => x.id === active);
   useEffect(() => { if (active === undefined && convs[0]) setActive(convs[0].id); }, [convs, active]);
+  useEffect(() => { if (focusConv !== null) setActive(focusConv); }, [focusConv]);
   useEffect(() => {
     if (active === undefined) return; let on = true;
     const f = async () => { try { const m = await api<Msg[]>(`/notifications/conversations/${active}/messages`); if (on) setMsgs(m); } catch { /* ignore */ } };
@@ -262,7 +288,7 @@ export function MessagesPage() {
       <aside><div className="message-search"><Icon name="search" size={16}/><input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher"/></div>
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">
-        <header><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></header>
+        <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button></header>
         <div className="chat">{msgs.map(m => <div key={m.id} className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>{m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time></div>)}<div ref={end}/></div>
         <form onSubmit={send}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>
       </section> : <section className="conversation"><div className="empty-state"><h2>Aucune conversation</h2><p>Une conversation s’ouvre dès qu’une demande de réservation est envoyée.</p></div></section>}
@@ -291,10 +317,10 @@ export function BookBox({ ride }: { ride: Ride }) {
 
 const statusFr: Record<string, string> = { pending: "En attente", confirmed: "Confirmée", rejected: "Refusée" };
 export function MyTrips({ openRide }: { openRide: (id: number) => void }) {
-  const { mine, delRide, setModal, requests, decide } = useS();
+  const { mine, delRide, setModal, requests, decide, viewProfile } = useS();
   return <main className="app-page narrow">
     <section className="page-head"><div><span className="eyebrow">Espace conducteur</span><h1>Mes trajets</h1><p>Publiez, gérez et retrouvez tous vos départs.</p></div><button className="button button-dark" onClick={() => setModal("ride")}><Icon name="plus" size={17}/> Proposer un trajet</button></section>
-    {requests.length > 0 && <section className="req-box"><h3>Réservations reçues</h3>{requests.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><strong>{b.user_name || "Passager"}</strong><span>{b.from_city} → {b.to_city} · {people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>
+    {requests.length > 0 && <section className="req-box"><h3>Réservations reçues</h3>{requests.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><button type="button" className="name-link" onClick={() => viewProfile(b.user_id, b.user_name || "Passager")}><strong>{b.user_name || "Passager"}</strong></button><span>{b.from_city} → {b.to_city} · {people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>
       {b.status === "pending" ? <div className="bk-btns"><button className="ok" onClick={() => decide(b.id, true).catch(() => {})}>Confirmer</button><button onClick={() => decide(b.id, false).catch(() => {})}>Refuser</button></div> : <span/>}</div>)}</section>}
     {mine.length === 0 ? <div className="empty-state"><i><Icon name="car" size={28}/></i><h2>Votre prochain trajet commence ici</h2><p>Partagez votre route avec des passagers qui vont dans la même direction.</p><button className="button button-dark" onClick={() => setModal("ride")}>Créer un trajet <Icon name="arrow" size={17}/></button></div>
       : <div className="ride-grid">{mine.map(r => <div key={r.id} className="mine"><RideCard ride={r} onOpen={() => openRide(r.id)}/><button className="mine-del" onClick={() => { if (confirm("Supprimer ce trajet ? Les réservations seront annulées et les passagers prévenus.")) delRide(r.id).catch(() => {}); }}>Supprimer</button></div>)}</div>}

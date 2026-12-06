@@ -150,6 +150,7 @@ function SearchBox({ compact = false, onSubmit }: { compact?: boolean; onSubmit:
 }
 
 export function RideCard({ ride, onOpen }: { ride: Ride; onOpen: () => void }) {
+  const { viewProfile } = useS();
   return <article className="ride-card" onClick={onOpen}>
     <div className="ride-photo">
       <img src={ride.image} alt={`${ride.car} pour le trajet ${ride.from} vers ${ride.to}`}/>
@@ -165,8 +166,10 @@ export function RideCard({ ride, onOpen }: { ride: Ride; onOpen: () => void }) {
         </div>
       </div>
       <div className="driver">
-        <img src={ride.avatar} alt=""/>
-        <div><strong>{ride.driver} <b><Icon name="shield" size={13}/></b></strong><span>{ride.car}</span></div>
+        <button type="button" className="driver-link" onClick={e => { e.stopPropagation(); viewProfile(ride.driverId, ride.driver); }}>
+          <img src={ride.avatar} alt=""/>
+          <div><strong>{ride.driver} <b><Icon name="shield" size={13}/></b></strong><span>{ride.car}</span></div>
+        </button>
         <em>{ride.seats} place{ride.seats > 1 ? "s" : ""}</em>
       </div>
     </div>
@@ -308,6 +311,7 @@ function Profile({ name }: { name: string }) {
 }
 
 export function RideModal({ ride, close }: { ride: Ride; close: () => void }) {
+  const { viewProfile } = useS();
   return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
     <div className="ride-modal">
       <button className="modal-close" onClick={close} aria-label="Fermer"><Icon name="close"/></button>
@@ -315,7 +319,7 @@ export function RideModal({ ride, close }: { ride: Ride; close: () => void }) {
       <div className="modal-content">
         <div className="modal-title"><div><span>{ride.day}</span><h2>{ride.from} <Icon name="arrow" size={22}/> {ride.to}</h2></div><strong>{ride.price} <small>MAD / pers.</small></strong></div>
         <div className="modal-route"><div><span>Départ</span><strong>{ride.detailFrom} · {ride.time}</strong></div><Icon name="arrow"/><div><span>Arrivée</span><strong>{ride.detailTo} · {ride.arrival}</strong></div></div>
-         <div className="modal-driver"><img src={ride.avatar} alt=""/><div><strong>{ride.driver} <Icon name="shield" size={14}/></strong><span>{ride.car}</span></div><p>{ride.car}</p></div>
+        <div className="modal-driver"><button type="button" className="driver-link" onClick={() => viewProfile(ride.driverId, ride.driver)}><img src={ride.avatar} alt=""/><div><strong>{ride.driver} <Icon name="shield" size={14}/></strong><span>Voir le profil</span></div></button><p>{ride.car}</p></div>
         <div className="modal-meta"><span><Icon name="users" size={18}/>{ride.seats} places restantes</span><span><Icon name="shield" size={18}/>Profil vérifié</span></div>
         <BookBox ride={ride}/>
       </div>
@@ -328,6 +332,7 @@ export default function App() {
   const [page, setPage] = useState<Page>("accueil");
   useEffect(() => { const h = () => setUser(null); const u = () => setUser(getUser()); window.addEventListener("rafiq-logout", h); window.addEventListener("rafiq-user", u); return () => { window.removeEventListener("rafiq-logout", h); window.removeEventListener("rafiq-user", u); }; }, []);
   const [selectedRide, setSelectedRide] = useState<number | null>(null);
+  useEffect(() => { const n = (e: Event) => setPage((e as CustomEvent).detail as Page); window.addEventListener("rafiq-nav", n); return () => window.removeEventListener("rafiq-nav", n); }, []);
   const go = (next: Page) => { setPage(next); window.scrollTo({ top: 0, behavior: "smooth" }); };
   if (!user) return <AuthPage onAuth={setUser}/>;
   const content = page === "accueil" ? <Home go={go} openRide={setSelectedRide}/> :
