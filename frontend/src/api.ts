@@ -9,15 +9,16 @@ function decode(token: string): (User & { exp: number }) | null {
     return null;
   }
 }
-export const getToken = () => localStorage.getItem(KEY);
-export const setToken = (t: string) => localStorage.setItem(KEY, t);
+
+export const getToken = () => sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY);
+export const setToken = (t: string) => { sessionStorage.setItem(KEY, t); localStorage.setItem(KEY, t); };
 export function getUser(): User | null {
   const token = getToken();
   const p = token ? decode(token) : null;
-  if (!p || p.exp * 1000 < Date.now()) { localStorage.removeItem(KEY); return null; }
+  if (!p || p.exp * 1000 < Date.now()) { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); return null; }
   return { id: p.id, name: p.name };
 }
-export function logout() { localStorage.removeItem(KEY); }
+export function logout() { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
 
 export class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
