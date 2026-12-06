@@ -2,6 +2,7 @@ import { ChangeEvent, createContext, FormEvent, ReactNode, useCallback, useConte
 import { api, ApiError, getToken, logout, setToken, type User } from "./api";
 import { CityOptions, Icon, RideCard, RideModal } from "./App";
 import { DateSelect, todayISO } from "./DateSelect";
+import { pl, translate, tx } from "./i18n";
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
@@ -13,81 +14,6 @@ type Msg = { id: number; sender_id: number; text: string; created_at: string };
 export type Profile = { photo: string; carPhoto: string; carName: string; bio: string; city: string; job: string; phone: string; email: string; memberSince: string; verified: { email: boolean; phone: boolean; google: boolean } };
 type Modal = null | "ride" | "profile" | { info: string } | { user: { id: number; name: string } };
 type PublicProfile = { id: number; name: string; city: string | null; job: string | null; bio: string | null; car_name: string | null; email_verified: boolean; phone_verified: boolean; google: boolean; created_at: string };
-
-const D: [string, string, string][] = [
-  ["Accueil", "Home", "الرئيسية"], ["Explorer", "Explore", "استكشاف"], ["Mes trajets", "My trips", "رحلاتي"], ["Messages", "Messages", "الرسائل"], ["Réservations", "Bookings", "الحجوزات"],
-  ["Proposer un trajet", "Offer a ride", "اقترح رحلة"], ["Trouver un trajet", "Find a ride", "ابحث عن رحلة"], ["Rechercher", "Search", "بحث"], ["Départ", "From", "المغادرة"], ["Destination", "To", "الوجهة"], ["Date", "Date", "التاريخ"], ["Passagers", "Passengers", "الركاب"],
-  ["Chaque route", "Every road", "كل طريق"], ["rapproche", "brings", "يقرّب"], ["le Maroc.", "Morocco closer.", "المغرب."], ["Le covoiturage, version Maroc", "Carpooling, Moroccan style", "التنقل المشترك بنكهة مغربية"],
-  ["Les départs près de chez vous", "Rides leaving near you", "رحلات قريبة منك"], ["Sur la route aujourd’hui", "On the road today", "على الطريق اليوم"], ["Voir tous les trajets", "See all rides", "عرض كل الرحلات"], ["Explorer les régions", "Explore regions", "استكشف الجهات"],
-  ["Voyagez l’esprit léger", "Travel with peace of mind", "سافر مطمئنا"], ["Profils vérifiés", "Verified profiles", "ملفات موثقة"], ["À propos", "About", "من نحن"], ["Sécurité", "Safety", "الأمان"], ["Aide", "Help", "المساعدة"], ["Conditions", "Terms", "الشروط"],
-  ["Déconnexion", "Log out", "تسجيل الخروج"], ["Notifications", "Notifications", "الإشعارات"], ["Aucune notification", "No notifications", "لا توجد إشعارات"], ["Tout marquer comme lu", "Mark all as read", "تحديد الكل كمقروء"],
-  ["Explorer le Maroc", "Explore Morocco", "استكشف المغرب"], ["Où souhaitez-vous aller ?", "Where do you want to go?", "إلى أين تريد الذهاب؟"], ["Demander à réserver", "Request to book", "اطلب الحجز"], ["Demande envoyée", "Request sent", "تم إرسال الطلب"],
-  ["Modifier le profil", "Edit profile", "تعديل الملف"], ["Modifier", "Edit", "تعديل"], ["Profil vérifié", "Verified profile", "ملف موثق"], ["Mon véhicule", "My vehicle", "سيارتي"],
-  ["Publier le trajet", "Publish ride", "نشر الرحلة"], ["Annuler", "Cancel", "إلغاء"], ["Enregistrer", "Save", "حفظ"], ["Supprimer", "Delete", "حذف"], ["Confirmer", "Accept", "قبول"], ["Refuser", "Decline", "رفض"],
-  ["À venir", "Upcoming", "القادمة"], ["En attente", "Pending", "قيد الانتظار"], ["Terminés", "Completed", "المنتهية"], ["Annulés", "Cancelled", "الملغاة"], ["Aucune réservation pour le moment", "No bookings yet", "لا توجد حجوزات"],
-  ["Votre communauté", "Your community", "مجتمعك"], ["Échangez avec vos conducteurs et passagers.", "Chat with your drivers and passengers.", "تواصل مع السائقين والركاب."], ["Le covoiturage qui rapproche le Maroc.", "Carpooling that brings Morocco closer.", "التنقل المشترك الذي يقرّب المغرب."],
-  ["Votre prochain trajet commence ici", "Your next ride starts here", "رحلتك القادمة تبدأ هنا"], ["Aucun trajet trouvé", "No rides found", "لم يتم العثور على رحلات"], ["Carte des trajets", "Ride map", "خريطة الرحلات"], ["Ouvrir la carte", "Open the map", "افتح الخريطة"],
-  ["Demandes de réservation", "Booking requests", "طلبات الحجز"],
-  ["Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.", "Simple, human and verified rides between all the cities of the Kingdom.", "رحلات بسيطة وإنسانية وموثقة بين جميع مدن المملكة."],
-  ["trajets disponibles maintenant", "rides available now", "رحلات متاحة الآن"],
-  ["Visualisez les départs disponibles autour de vous et explorez les itinéraires les plus actifs, de Tanger à Dakhla.", "See the departures available around you and explore the busiest routes, from Tangier to Dakhla.", "اطلع على الرحلات المتاحة حولك واكتشف أنشط المسارات من طنجة إلى الداخلة."],
-  ["villes au départ", "departure cities", "مدن المغادرة"], ["départs disponibles", "available departures", "رحلات متاحة"],
-  ["Départs disponibles", "Available departures", "الرحلات المتاحة"], ["Carte de démonstration", "Demo map", "خريطة تجريبية"],
-  ["Partout au Royaume", "All across the Kingdom", "في كل أنحاء المملكة"],
-  ["Retrouvez des départs quotidiens dans les 12 régions du Maroc. Une communauté locale, une portée nationale.", "Find daily departures in the 12 regions of Morocco. A local community with national reach.", "اعثر على رحلات يومية في جهات المغرب الاثنتي عشرة. مجتمع محلي بامتداد وطني."],
-  ["La confiance à chaque kilomètre", "Trust at every kilometre", "الثقة في كل كيلومتر"],
-  ["Des outils simples pour que chaque trajet soit une bonne expérience.", "Simple tools to make every ride a good experience.", "أدوات بسيطة لتكون كل رحلة تجربة جيدة."],
-  ["Échangez en toute simplicité", "Chat with ease", "تواصل بسهولة"], ["Une communauté locale", "A local community", "مجتمع محلي"],
-  ["Identité, téléphone et avis de la communauté pour mieux connaître votre conducteur.", "Identity, phone and community reviews to get to know your driver.", "الهوية والهاتف وآراء المجتمع لتعرف سائقك أكثر."],
-  ["Discutez des détails du trajet directement dans une messagerie sécurisée.", "Discuss ride details directly in a secure messaging space.", "ناقش تفاصيل الرحلة مباشرة في مراسلة آمنة."],
-  ["Une plateforme pensée pour tous les citoyens, dans toutes les régions du Maroc.", "A platform designed for everyone, in every region of Morocco.", "منصة مصممة لجميع المواطنين في كل جهات المغرب."],
-  ["Trouvez le trajet qui vous ressemble parmi les départs disponibles.", "Find the ride that suits you among the available departures.", "اعثر على الرحلة التي تناسبك بين الرحلات المتاحة."],
-  ["Départ le plus tôt", "Earliest departure", "أبكر مغادرة"], ["Prix le plus bas", "Lowest price", "أقل سعر"],
-  ["sur tout le Maroc", "all over Morocco", "في كل المغرب"],
-  ["Essayez une autre ville, ou proposez ce trajet vous-même.", "Try another city, or offer this ride yourself.", "جرب مدينة أخرى أو اقترح هذه الرحلة بنفسك."],
-  ["places restantes", "seats left", "مقاعد متبقية"],
-  ["1 place", "1 seat", "مقعد واحد"], ["2 places", "2 seats", "مقعدان"], ["3 places", "3 seats", "3 مقاعد"], ["4 places", "4 seats", "4 مقاعد"],
-  ["Espace conducteur", "Driver area", "فضاء السائق"], ["Publiez, gérez et retrouvez tous vos départs.", "Publish, manage and find all your departures.", "انشر وأدر واعثر على جميع رحلاتك."],
-  ["Réservations reçues", "Bookings received", "الحجوزات المستلمة"], ["Créer un trajet", "Create a ride", "إنشاء رحلة"],
-  ["Partagez votre route avec des passagers qui vont dans la même direction.", "Share your route with passengers going the same way.", "شارك طريقك مع ركاب يسلكون الاتجاه نفسه."],
-  ["Vos voyages", "Your trips", "رحلاتك"], ["Mes réservations", "My bookings", "حجوزاتي"],
-  ["Suivez vos demandes et vos prochains départs.", "Follow your requests and your upcoming departures.", "تابع طلباتك ورحلاتك القادمة."],
-  ["Refusées", "Declined", "المرفوضة"], ["Confirmée", "Confirmed", "مؤكدة"], ["Refusée", "Declined", "مرفوضة"],
-  ["Explorer les trajets", "Browse rides", "استكشف الرحلات"],
-  ["Trouvez un trajet et envoyez votre demande en quelques secondes.", "Find a ride and send your request in seconds.", "اعثر على رحلة وأرسل طلبك في ثوان."],
-  ["Aucune conversation", "No conversations", "لا توجد محادثات"],
-  ["Une conversation s’ouvre dès qu’une demande de réservation est envoyée.", "A conversation opens as soon as a booking request is sent.", "تفتح المحادثة بمجرد إرسال طلب حجز."],
-  ["Membre", "Member", "عضو"], ["Langues", "Languages", "اللغات"], ["Profession", "Occupation", "المهنة"], ["Confiance & sécurité", "Trust & safety", "الثقة والأمان"],
-  ["Vérifié", "Verified", "موثق"], ["Téléphone vérifié", "Phone verified", "الهاتف موثق"], ["Adresse e-mail confirmée", "E-mail confirmed", "البريد الإلكتروني مؤكد"], ["Compte Google lié", "Google account linked", "حساب جوجل مرتبط"],
-  ["Aucun véhicule", "No vehicle", "لا توجد سيارة"], ["Véhicule enregistré", "Vehicle saved", "السيارة مسجلة"], ["Ajoutez-le via Modifier le profil", "Add it via Edit profile", "أضفها عبر تعديل الملف"],
-  ["Places", "Seats", "المقاعد"],
-  ["Le conducteur doit confirmer votre demande ; vous serez notifié.", "The driver must confirm your request; you will be notified.", "يجب على السائق تأكيد طلبك وسيتم إشعارك."],
-  ["C’est votre trajet : vous ne pouvez pas le réserver.", "This is your ride: you cannot book it.", "هذه رحلتك ولا يمكنك حجزها."],
-  ["Arrivée", "Arrival", "الوصول"], ["Lieu de départ", "Departure point", "مكان المغادرة"], ["Lieu d’arrivée", "Arrival point", "مكان الوصول"], ["Heure de départ", "Departure time", "وقت المغادرة"],
-  ["Prix par personne (MAD)", "Price per person (MAD)", "السعر للفرد (درهم)"], ["Places disponibles", "Available seats", "المقاعد المتاحة"], ["Véhicule", "Vehicle", "السيارة"], ["Photo de la voiture", "Car photo", "صورة السيارة"],
-  ["Le Maroc à portée", "Morocco within reach", "المغرب في متناول"],
-  ["de trajet", "of a ride", "رحلة"],
-  ["Du nord au sud,", "From north to south,", "من الشمال إلى الجنوب،"],
-  ["on avance ensemble.", "we move forward together.", "نتقدّم معًا."],
-  ["Régions couvertes", "Regions covered", "المناطق المغطاة"],
-  ["départ disponible", "departure available", "رحلة متاحة"],
-];
-const T: Record<string, { en: string; ar: string }> = {};
-D.forEach(([f, en, ar]) => (T[f] = { en, ar }));
-const seen = new WeakMap<Node, { fr: string; tr: string }>();
-function translate(lang: Lang) {
-  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let n: Node | null;
-  while ((n = w.nextNode())) {
-    const v = n.nodeValue || "";
-    let r = seen.get(n);
-    if (!r || v !== r.tr) r = { fr: v, tr: v };
-    const k = r.fr.trim();
-    const nv = lang === "fr" || !k ? r.fr : r.fr.replace(k, T[k]?.[lang] ?? k);
-    if (nv !== v) n.nodeValue = nv;
-    seen.set(n, { fr: r.fr, tr: nv });
-  }
-}
 
 const svg = (s: string) => `data:image/svg+xml;utf8,${encodeURIComponent(s)}`;
 export const PERSON = svg('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#dcebe6"/><circle cx="60" cy="46" r="22" fill="#74d8b4"/><path d="M18 120c4-30 26-42 42-42s38 12 42 42z" fill="#74d8b4"/></svg>');
@@ -343,7 +269,7 @@ export function MessagesPage() {
 }
 
 const dayLabelShort = (d: string | null) => (d ? dayLabel(d) : "—");
-const people = (b: Booking) => `${b.adults + b.children} passager${b.adults + b.children > 1 ? "s" : ""}`;
+const people = (b: Booking) => pl(b.adults + b.children, "passager");
 
 export function BookBox({ ride }: { ride: Ride }) {
   const { bookings, book } = useS();
@@ -354,7 +280,7 @@ export function BookBox({ ride }: { ride: Ride }) {
   if (mine) return <button className="booking-button success" disabled><Icon name="check"/> {mine.status === "pending" ? "Demande envoyée — en attente du conducteur" : "Réservation confirmée"}</button>;
   return <>
     <label className="seat-pick"><span>Places</span><select value={n} onChange={e => setN(+e.target.value)}>{Array.from({ length: max }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
-    <div className="quote"><div><span>{ride.price} MAD × {n} place{n > 1 ? "s" : ""}</span><b className="total">{ride.price * n} MAD</b></div></div>
+    <div className="quote"><div><span>{ride.price} MAD × {pl(n, "place")}</span><b className="total">{ride.price * n} MAD</b></div></div>
     <small className="modal-note">Le conducteur doit confirmer votre demande ; vous serez notifié.</small>
     {err && <div className="auth-error">{err}</div>}
     <button className="booking-button" disabled={busy || max < 1} onClick={async () => { setBusy(true); try { await book(ride, n); } catch (e) { setErr(e instanceof Error ? e.message : "Erreur"); } finally { setBusy(false); } }}>{busy ? "Envoi…" : `Envoyer la demande · ${ride.price * n} MAD`}</button>
@@ -369,7 +295,7 @@ export function MyTrips({ openRide }: { openRide: (id: number) => void }) {
     {requests.length > 0 && <section className="req-box"><h3>Réservations reçues</h3>{requests.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><button type="button" className="name-link" onClick={() => viewProfile(b.user_id, b.user_name || "Passager")}><strong>{b.user_name || "Passager"}</strong></button><span>{b.from_city} → {b.to_city} · {people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>
       {b.status === "pending" ? <div className="bk-btns"><button className="ok" onClick={() => decide(b.id, true).catch(() => {})}>Confirmer</button><button onClick={() => decide(b.id, false).catch(() => {})}>Refuser</button></div> : <span/>}</div>)}</section>}
     {mine.length === 0 ? <div className="empty-state"><i><Icon name="car" size={28}/></i><h2>Votre prochain trajet commence ici</h2><p>Partagez votre route avec des passagers qui vont dans la même direction.</p><button className="button button-dark" onClick={() => setModal("ride")}>Créer un trajet <Icon name="arrow" size={17}/></button></div>
-      : <div className="ride-grid">{mine.map(r => <div key={r.id} className="mine"><RideCard ride={r} onOpen={() => openRide(r.id)}/><button className="mine-del" onClick={() => { if (confirm("Supprimer ce trajet ? Les réservations seront annulées et les passagers prévenus.")) delRide(r.id).catch(() => {}); }}>Supprimer</button></div>)}</div>}
+      : <div className="ride-grid">{mine.map(r => <div key={r.id} className="mine"><RideCard ride={r} onOpen={() => openRide(r.id)}/><button className="mine-del" onClick={() => { if (confirm(tx("Supprimer ce trajet ? Les réservations seront annulées et les passagers prévenus."))) delRide(r.id).catch(() => {}); }}>Supprimer</button></div>)}</div>}
   </main>;
 }
 
@@ -383,6 +309,6 @@ export function Bookings({ go }: { go: (p: "explorer") => void }) {
     <section className="page-head"><div><span className="eyebrow">Vos voyages</span><h1>Mes réservations</h1><p>Suivez vos demandes et vos prochains départs.</p></div></section>
     <div className="tabs">{tabs.map(([k, l]) => <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{l}{k === "pending" && bookings.some(b => b.status === "pending") ? " •" : ""}</button>)}</div>
     {list.length === 0 ? <div className="empty-state"><i><Icon name="calendar" size={28}/></i><h2>Aucune réservation pour le moment</h2><p>Trouvez un trajet et envoyez votre demande en quelques secondes.</p><button className="button button-dark" onClick={() => go("explorer")}>Explorer les trajets <Icon name="arrow" size={17}/></button></div>
-      : list.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><strong>{b.from_city ? `${b.from_city} → ${b.to_city}` : `Trajet n°${b.trip_id}`}</strong><span>{people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>{(tab === "pending" || tab === "confirmed" || tab === "rejected") ? <button onClick={() => { if (tab === "rejected" || confirm("Annuler cette réservation ?")) cancelBooking(b.id).catch(() => {}); }}>{tab === "rejected" ? "Supprimer" : "Annuler"}</button> : <span/>}</div>)}
+      : list.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><strong>{b.from_city ? `${b.from_city} → ${b.to_city}` : `Trajet n°${b.trip_id}`}</strong><span>{people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>{(tab === "pending" || tab === "confirmed" || tab === "rejected") ? <button onClick={() => { if (tab === "rejected" || confirm(tx("Annuler cette réservation ?"))) cancelBooking(b.id).catch(() => {}); }}>{tab === "rejected" ? "Supprimer" : "Annuler"}</button> : <span/>}</div>)}
   </main>;
 }

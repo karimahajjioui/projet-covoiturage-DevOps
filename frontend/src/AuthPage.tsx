@@ -3,6 +3,7 @@ import { api, checkCode, getConfig, getUser, googleAuth, login, register, sendCo
 import { PhotoPick } from "./features";
 import { CityOptions } from "./App";
 import { DateSelect, todayISO, yearsFromNow } from "./DateSelect";
+import { AuthLang } from "./i18n";
 
 const STEPS = ["Compte", "Identité", "Téléphone", "E-mail", "Profil", "Validation"];
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Erreur");
@@ -88,6 +89,7 @@ export default function AuthPage({ onAuth }: { onAuth: (u: User) => void }) {
   const gbtn = cfg.googleClientId && <><GoogleBtn clientId={cfg.googleClientId} onCredential={onGoogle}/><div className="or"><span>ou</span></div></>;
 
   return <div className="auth">
+    <AuthLang/>
     <aside className="auth-side"><div className="auth-side-img"/><div className="auth-side-copy">
       <span className="hero-pill"><span/>Le covoiturage, version Maroc</span>
       <h1>Chaque route<br/>rapproche <em>le Maroc.</em></h1><p>Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.</p></div></aside>
