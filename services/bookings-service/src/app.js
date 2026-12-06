@@ -44,6 +44,7 @@ async function buildQuote(body, user) {
   const out = await getTrip(body.trip_id);
   if (!out) return { status: 404, error: 'trajet aller introuvable' };
   if (out.status !== 'open') return { status: 409, error: "ce trajet n'est plus disponible" };
+  if (new Date(`${out.date}T${out.depart_time}:00Z`).getTime() < Date.now()) return { status: 409, error: 'ce trajet est déjà parti' };
   if (out.driver_id === user.id) return { status: 400, error: 'vous ne pouvez pas réserver votre propre trajet' };
   let ret = null;
   if (body.return_trip_id) {
