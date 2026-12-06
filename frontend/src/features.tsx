@@ -11,7 +11,7 @@ export type Booking = { id: number; trip_id: number; status: "pending" | "confir
 type Notif = { id: number; text: string; created_at: string; read: boolean };
 type Conv = { id: number; route: string; other_id: number; other_name: string; last_text: string | null; unread: number };
 type Msg = { id: number; sender_id: number; text: string; created_at: string };
-export type Profile = { photo: string; carPhoto: string; carName: string; bio: string; city: string; job: string; phone: string; email: string; memberSince: string; verified: { email: boolean; phone: boolean; google: boolean } };
+export type Profile = { photo: string; carPhoto: string; carName: string; bio: string; city: string; job: string; phone: string; email: string; memberSince: string; role: "passenger" | "driver" | "both"; verified: { email: boolean; phone: boolean; google: boolean } };
 type Modal = null | "ride" | "profile" | { info: string } | { user: { id: number; name: string } };
 type PublicProfile = { id: number; name: string; city: string | null; job: string | null; bio: string | null; car_name: string | null; email_verified: boolean; phone_verified: boolean; google: boolean; created_at: string };
 
@@ -27,7 +27,7 @@ const dayLabel = (date: string) => {
 };
 type TripDTO = { id: number; driver_id: number; driver_name: string; from_city: string; to_city: string; detail_from: string | null; detail_to: string | null; date: string; depart_time: string; arrival_time: string | null; price: string; seats_available: number; car_name: string | null; has_image: boolean };
 const toRide = (t: TripDTO, uid: number): Ride => ({ id: t.id, driverId: t.driver_id, from: t.from_city, to: t.to_city, detailFrom: t.detail_from || t.from_city, detailTo: t.detail_to || t.to_city, date: t.date, day: dayLabel(t.date), time: t.depart_time, arrival: t.arrival_time || "—", price: Number(t.price), seats: t.seats_available, driver: t.driver_name, avatar: photoUrl(t.driver_id), image: t.has_image ? `/api/trips/${t.id}/image` : CAR, car: t.car_name || "Véhicule non précisé", mine: t.driver_id === uid });
-const toProfile = (u: any): Profile => ({ photo: u.photo || "", carPhoto: u.car_photo || "", carName: u.car_name || "", bio: u.bio || "", city: u.city || "Casablanca", job: u.job || "", phone: u.phone || "", email: u.email, memberSince: String(u.created_at || "").slice(0, 4) || "2026", verified: { email: !!u.email_verified, phone: !!u.phone_verified, google: !!u.google } });
+const toProfile = (u: any): Profile => ({ photo: u.photo || "", carPhoto: u.car_photo || "", carName: u.car_name || "", bio: u.bio || "", city: u.city || "Casablanca", job: u.job || "", phone: u.phone || "", email: u.email, memberSince: String(u.created_at || "").slice(0, 4) || "2026", role: u.role === "passenger" || u.role === "driver" ? u.role : "both", verified: { email: !!u.email_verified, phone: !!u.phone_verified, google: !!u.google } });
 
 type Ctx = {
   user: User; profile: Profile; rides: Ride[]; mine: Ride[]; bookings: Booking[]; requests: Booking[]; notifs: Notif[]; convs: Conv[]; unread: number; lang: Lang;
@@ -132,6 +132,8 @@ function useOpen() {
   return { o, s, r };
 }
 const hhmm = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** Vrai si le membre peut publier des trajets (conducteur ou « les deux »). Faux pour un simple passager. */
+export function useCanDrive() { return useS().profile.role !== "passenger"; }
 
 export function NotifMenu() {
   const { notifs, readNotifs } = useS(); const { o, s, r } = useOpen(); const n = notifs.filter(x => !x.read).length;
@@ -225,10 +227,11 @@ const INFO: Record<string, string[]> = {
 };
 export function Overlay({ selected, close }: { selected: number | null; close: () => void }) {
   const { modal, setModal, rides } = useS();
+  const canDrive = useCanDrive();
   const ride = selected !== null ? rides.find(r => r.id === selected) : null;
   return <>
     {ride && <RideModal ride={ride} close={close}/>}
-    {modal === "ride" && <RideForm close={() => setModal(null)}/>}
+    {modal === "ride" && canDrive && <RideForm close={() => setModal(null)}/>}
     {modal === "profile" && <ProfileForm close={() => setModal(null)}/>}
     {modal && typeof modal === "object" && "user" in modal && <ProfileView id={modal.user.id} name={modal.user.name} close={() => setModal(null)}/>}
     {modal && typeof modal === "object" && "info" in modal && <Shell title={modal.info} close={() => setModal(null)}>{INFO[modal.info]?.map(p => <p key={p} className="fm-p">{p}</p>)}</Shell>}
