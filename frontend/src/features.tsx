@@ -3,6 +3,7 @@ import { api, ApiError, getToken, logout, setToken, type User } from "./api";
 import { CityOptions, Icon, RideCard, RideModal } from "./App";
 import { DateSelect, todayISO } from "./DateSelect";
 import { pl, translate, tx } from "./i18n";
+import { CalendarPick } from "./CalendarPick";
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
@@ -178,7 +179,7 @@ const timeSlots = (date: string) => {
   return out;
 };
 function RideForm({ close }: { close: () => void }) {
-  const { profile, addRide } = useS();
+  const { profile, addRide, lang } = useS();
   const iso = (n: number) => todayISO(n);
   const [f, setF] = useState({ from: "Casablanca", to: "Rabat", detailFrom: "", detailTo: "", date: iso(1), time: "08:00", arrival: "10:00", price: 50, seats: 3, car: profile.carName, image: profile.carPhoto });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
@@ -197,7 +198,7 @@ function RideForm({ close }: { close: () => void }) {
   return <Shell title="Proposer un trajet" close={close}><form className="fm-form" onSubmit={submit}>
     <div className="fm-row"><label><span>Départ</span><select value={f.from} onChange={e => set("from", e.target.value)}><CityOptions/></select></label><label><span>Destination</span><select value={f.to} onChange={e => set("to", e.target.value)}><CityOptions/></select></label></div>
     <div className="fm-row"><label><span>Lieu de départ</span><input value={f.detailFrom} onChange={e => set("detailFrom", e.target.value)} placeholder="Gare, quartier…"/></label><label><span>Lieu d’arrivée</span><input value={f.detailTo} onChange={e => set("detailTo", e.target.value)} placeholder="Centre-ville…"/></label></div>
-    <div className="fm-row three"><label><span>Date</span><DateSelect value={f.date} min={todayISO(0)} max={todayISO(365)} onChange={v => set("date", v)}/></label><label><span>Heure de départ</span><select required value={f.time} onChange={e => set("time", e.target.value)}>{slots.map(s => <option key={s}>{s}</option>)}</select></label><label><span>Arrivée</span><input type="time" required value={f.arrival} onChange={e => set("arrival", e.target.value)}/></label></div>
+    <div className="fm-row three"><div className="fm-field"><span className="fm-lab">Date</span><CalendarPick lang={lang} clearable={false} value={f.date} min={todayISO(0)} onChange={v => set("date", v)}/></div><label><span>Heure de départ</span><select required value={f.time} onChange={e => set("time", e.target.value)}>{slots.map(s => <option key={s}>{s}</option>)}</select></label><label><span>Arrivée</span><input type="time" required value={f.arrival} onChange={e => set("arrival", e.target.value)}/></label></div>
     <div className="fm-row"><label><span>Prix par personne (MAD)</span><input type="number" min={5} max={2000} required value={f.price} onChange={e => set("price", e.target.value)}/></label><label><span>Places disponibles</span><select value={f.seats} onChange={e => set("seats", e.target.value)}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label></div>
     <label><span>Véhicule</span><input value={f.car} onChange={e => set("car", e.target.value)} placeholder="Renault Clio · Blanc"/></label>
     <PhotoPick value={f.image} onChange={v => set("image", v)} label="Photo de la voiture"/>
