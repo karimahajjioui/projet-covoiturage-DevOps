@@ -1,6 +1,7 @@
 import { ChangeEvent, createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError, getToken, logout, setToken, type User } from "./api";
 import { CityOptions, Icon, RideCard, RideModal } from "./App";
+import { DateSelect, todayISO } from "./DateSelect";
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
@@ -185,13 +186,15 @@ function Shell({ title, close, children }: { title: string; close: () => void; c
 
 function RideForm({ close }: { close: () => void }) {
   const { profile, addRide } = useS();
-  const iso = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const iso = (n: number) => todayISO(n);
   const [f, setF] = useState({ from: "Casablanca", to: "Rabat", detailFrom: "", detailTo: "", date: iso(1), time: "08:00", arrival: "10:00", price: 50, seats: 3, car: profile.carName, image: profile.carPhoto });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = (k: string, v: string | number) => setF(x => ({ ...x, [k]: v }));
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr("");
     if (f.from === f.to) return setErr("Le départ et la destination doivent être différents.");
+    if (!f.date) return setErr("Choisissez une date complète.");
+    if (new Date(`${f.date}T${f.time}:00`).getTime() < Date.now()) return setErr("La date et l’heure de départ doivent être dans le futur.");
     setBusy(true);
     try { await addRide({ from_city: f.from, to_city: f.to, detail_from: f.detailFrom, detail_to: f.detailTo, departure_time: `${f.date} ${f.time}:00`, arrival_time: f.arrival, price: Number(f.price), seats: Number(f.seats), car_name: f.car, car_image: f.image || null }); close(); }
     catch (x) { setErr(x instanceof Error ? x.message : "Erreur"); } finally { setBusy(false); }
@@ -199,7 +202,7 @@ function RideForm({ close }: { close: () => void }) {
   return <Shell title="Proposer un trajet" close={close}><form className="fm-form" onSubmit={submit}>
     <div className="fm-row"><label><span>Départ</span><select value={f.from} onChange={e => set("from", e.target.value)}><CityOptions/></select></label><label><span>Destination</span><select value={f.to} onChange={e => set("to", e.target.value)}><CityOptions/></select></label></div>
     <div className="fm-row"><label><span>Lieu de départ</span><input value={f.detailFrom} onChange={e => set("detailFrom", e.target.value)} placeholder="Gare, quartier…"/></label><label><span>Lieu d’arrivée</span><input value={f.detailTo} onChange={e => set("detailTo", e.target.value)} placeholder="Centre-ville…"/></label></div>
-    <div className="fm-row three"><label><span>Date</span><input type="date" required value={f.date} min={iso(0)} onChange={e => set("date", e.target.value)}/></label><label><span>Heure de départ</span><input type="time" required value={f.time} onChange={e => set("time", e.target.value)}/></label><label><span>Arrivée</span><input type="time" required value={f.arrival} onChange={e => set("arrival", e.target.value)}/></label></div>
+    <div className="fm-row three"><label><span>Date</span><DateSelect value={f.date} min={todayISO(0)} max={todayISO(365)} onChange={v => set("date", v)}/></label><label><span>Heure de départ</span><input type="time" required value={f.time} onChange={e => set("time", e.target.value)}/></label><label><span>Arrivée</span><input type="time" required value={f.arrival} onChange={e => set("arrival", e.target.value)}/></label></div>
     <div className="fm-row"><label><span>Prix par personne (MAD)</span><input type="number" min={5} max={2000} required value={f.price} onChange={e => set("price", e.target.value)}/></label><label><span>Places disponibles</span><select value={f.seats} onChange={e => set("seats", e.target.value)}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label></div>
     <label><span>Véhicule</span><input value={f.car} onChange={e => set("car", e.target.value)} placeholder="Renault Clio · Blanc"/></label>
     <PhotoPick value={f.image} onChange={v => set("image", v)} label="Photo de la voiture"/>
