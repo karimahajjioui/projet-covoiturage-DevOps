@@ -165,13 +165,26 @@ export function PhotoPick({ value, onChange, label, round }: { value: string; on
 function Shell({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}><div className="fm"><button className="modal-close" onClick={close} aria-label="Fermer"><Icon name="close"/></button><h2>{title}</h2>{children}</div></div>;
 }
-
+const pad2 = (n: number) => String(n).padStart(2, "0");
+// Heures proposées toutes les 15 minutes ; si la date est aujourd'hui, seules les heures à venir
+const timeSlots = (date: string) => {
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const out: string[] = [];
+  for (let m = 0; m < 1440; m += 15) {
+    if (date === todayISO(0) && m <= nowMin) continue;
+    out.push(`${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`);
+  }
+  return out;
+};
 function RideForm({ close }: { close: () => void }) {
   const { profile, addRide } = useS();
   const iso = (n: number) => todayISO(n);
   const [f, setF] = useState({ from: "Casablanca", to: "Rabat", detailFrom: "", detailTo: "", date: iso(1), time: "08:00", arrival: "10:00", price: 50, seats: 3, car: profile.carName, image: profile.carPhoto });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = (k: string, v: string | number) => setF(x => ({ ...x, [k]: v }));
+  const slots = timeSlots(f.date);
+  useEffect(() => { if (slots.length && !slots.includes(f.time)) setF(x => ({ ...x, time: slots[0] })); }, [f.date]); // eslint-disable-line
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr("");
     if (f.from === f.to) return setErr("Le départ et la destination doivent être différents.");
@@ -184,7 +197,7 @@ function RideForm({ close }: { close: () => void }) {
   return <Shell title="Proposer un trajet" close={close}><form className="fm-form" onSubmit={submit}>
     <div className="fm-row"><label><span>Départ</span><select value={f.from} onChange={e => set("from", e.target.value)}><CityOptions/></select></label><label><span>Destination</span><select value={f.to} onChange={e => set("to", e.target.value)}><CityOptions/></select></label></div>
     <div className="fm-row"><label><span>Lieu de départ</span><input value={f.detailFrom} onChange={e => set("detailFrom", e.target.value)} placeholder="Gare, quartier…"/></label><label><span>Lieu d’arrivée</span><input value={f.detailTo} onChange={e => set("detailTo", e.target.value)} placeholder="Centre-ville…"/></label></div>
-    <div className="fm-row three"><label><span>Date</span><DateSelect value={f.date} min={todayISO(0)} max={todayISO(365)} onChange={v => set("date", v)}/></label><label><span>Heure de départ</span><input type="time" required value={f.time} onChange={e => set("time", e.target.value)}/></label><label><span>Arrivée</span><input type="time" required value={f.arrival} onChange={e => set("arrival", e.target.value)}/></label></div>
+    <div className="fm-row three"><label><span>Date</span><DateSelect value={f.date} min={todayISO(0)} max={todayISO(365)} onChange={v => set("date", v)}/></label><label><span>Heure de départ</span><select required value={f.time} onChange={e => set("time", e.target.value)}>{slots.map(s => <option key={s}>{s}</option>)}</select></label><label><span>Arrivée</span><input type="time" required value={f.arrival} onChange={e => set("arrival", e.target.value)}/></label></div>
     <div className="fm-row"><label><span>Prix par personne (MAD)</span><input type="number" min={5} max={2000} required value={f.price} onChange={e => set("price", e.target.value)}/></label><label><span>Places disponibles</span><select value={f.seats} onChange={e => set("seats", e.target.value)}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label></div>
     <label><span>Véhicule</span><input value={f.car} onChange={e => set("car", e.target.value)} placeholder="Renault Clio · Blanc"/></label>
     <PhotoPick value={f.image} onChange={v => set("image", v)} label="Photo de la voiture"/>
