@@ -102,7 +102,14 @@ let password = b.password;
 if (!password && eProof?.google) password = crypto.randomBytes(24).toString('hex');
 if (!password) return res.status(400).json({ error: 'password obligatoire' });
 if (strict && (password.length < 8 || !((/[A-Z]/.test(password) && /\d/.test(password)) || eProof?.google))) return res.status(400).json({ error: 'mot de passe : 8 caractères, une majuscule et un chiffre' });
-if (b.birth) { const age = (Date.now() - new Date(b.birth).getTime()) / 31557600000; if (!(age >= 18 && age < 110)) return res.status(400).json({ error: 'vous devez avoir au moins 18 ans' }); }
+if (b.birth) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.birth));
+  const [Y, Mo, D] = m ? m.slice(1).map(Number) : [];
+  const d = m ? new Date(Date.UTC(Y, Mo - 1, D)) : null;
+  if (!d || d.getUTCFullYear() !== Y || d.getUTCMonth() !== Mo - 1 || d.getUTCDate() !== D) return res.status(400).json({ error: 'date de naissance invalide' });
+  const age = (Date.now() - d.getTime()) / 31557600000;
+  if (!(age >= 18 && age < 110)) return res.status(400).json({ error: 'vous devez avoir au moins 18 ans' });
+}
   try {
     const hash = await bcrypt.hash(password, 10);
     const result = await pool.query(
