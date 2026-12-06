@@ -494,3 +494,11 @@ footer > div { display: flex; gap: 22px; }
 .quote { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; border-radius: 14px; padding: 14px 16px; background: var(--mint-soft); font-size: 14px; }
 .quote div { display: flex; justify-content: space-between; } .quote .total { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; font-size: 16px; color: var(--navy); }
 .book-row { margin-top: 14px; }
+.driver-link { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.driver-link > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.driver-link:hover strong { text-decoration: underline; }
+.modal-driver .driver-link { gap: 11px; } .conversation header .driver-link { gap: 12px; }
+.name-link { padding: 0; background: none; color: var(--navy); cursor: pointer; } .name-link:hover strong { text-decoration: underline; }
+.pv-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; } .pv-head img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; }
+.pv-head div { display: flex; flex-direction: column; gap: 3px; } .pv-head strong { font-size: 20px; color: var(--navy); } .pv-head span, .pv-head small { color: var(--muted); }
+.pv-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .pv-badges span { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 6px 11px; background: var(--mint-soft); color: var(--mint-dark); font-size: 12px; font-weight: 800; }
