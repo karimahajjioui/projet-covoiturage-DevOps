@@ -11,6 +11,8 @@ afterEach(cleanup);
 const submit = (txt: string) => fireEvent.submit(screen.getByText(txt, { selector: "button" }).closest("form")!);
 const inputs = () => Array.from(document.querySelectorAll("form input")) as HTMLInputElement[];
 const stamp = Date.now().toString().slice(-7);
+const pick = (label: string, v: number) => fireEvent.change(screen.getByLabelText(label), { target: { value: String(v) } });
+const setBirth = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); pick("Année", y); pick("Mois", m); pick("Jour", d); };
 
 it("inscription 6 étapes → compte en base → connecté", async () => {
   localStorage.clear(); window.scrollTo = (() => {}) as never; Element.prototype.scrollIntoView = () => {};
@@ -22,10 +24,10 @@ it("inscription 6 étapes → compte en base → connecté", async () => {
   submit("Continuer"); expect(screen.getByText(/trop faible/)).toBeTruthy();
   fireEvent.change(pw, { target: { value: "Motdepasse1" } }); fireEvent.change(cf, { target: { value: "Motdepasse1" } }); submit("Continuer");
   const t = inputs();
-  fireEvent.change(t[0], { target: { value: "Nadia" } }); fireEvent.change(t[1], { target: { value: "Idrissi" } }); fireEvent.change(t[2], { target: { value: "2012-01-01" } });
-  fireEvent.change(document.querySelector("select")!, { target: { value: "Femme" } });
+  fireEvent.change(t[0], { target: { value: "Nadia" } }); fireEvent.change(t[1], { target: { value: "Idrissi" } }); setBirth("2012-01-01");
+  fireEvent.change(document.querySelectorAll("select")[3], { target: { value: "Femme" } });
   submit("Continuer"); expect(screen.getByText(/au moins 18 ans/)).toBeTruthy();
-  fireEvent.change(t[2], { target: { value: "1998-05-10" } }); submit("Continuer");
+  setBirth("1998-05-10"); submit("Continuer");
   submit("Continuer"); expect(screen.getByText(/Vérifiez votre numéro/)).toBeTruthy();
   fireEvent.change(screen.getByPlaceholderText(/\+212 6/), { target: { value: `06${stamp}9`.slice(0, 10) } });
   fireEvent.click(await screen.findByText(/Envoyer le code par SMS/));
