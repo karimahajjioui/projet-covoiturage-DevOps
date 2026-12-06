@@ -60,12 +60,17 @@ const D: [string, string, string][] = [
   ["Membre", "Member", "عضو"], ["Langues", "Languages", "اللغات"], ["Profession", "Occupation", "المهنة"], ["Confiance & sécurité", "Trust & safety", "الثقة والأمان"],
   ["Vérifié", "Verified", "موثق"], ["Téléphone vérifié", "Phone verified", "الهاتف موثق"], ["Adresse e-mail confirmée", "E-mail confirmed", "البريد الإلكتروني مؤكد"], ["Compte Google lié", "Google account linked", "حساب جوجل مرتبط"],
   ["Aucun véhicule", "No vehicle", "لا توجد سيارة"], ["Véhicule enregistré", "Vehicle saved", "السيارة مسجلة"], ["Ajoutez-le via Modifier le profil", "Add it via Edit profile", "أضفها عبر تعديل الملف"],
-
   ["Places", "Seats", "المقاعد"],
   ["Le conducteur doit confirmer votre demande ; vous serez notifié.", "The driver must confirm your request; you will be notified.", "يجب على السائق تأكيد طلبك وسيتم إشعارك."],
   ["C’est votre trajet : vous ne pouvez pas le réserver.", "This is your ride: you cannot book it.", "هذه رحلتك ولا يمكنك حجزها."],
   ["Arrivée", "Arrival", "الوصول"], ["Lieu de départ", "Departure point", "مكان المغادرة"], ["Lieu d’arrivée", "Arrival point", "مكان الوصول"], ["Heure de départ", "Departure time", "وقت المغادرة"],
   ["Prix par personne (MAD)", "Price per person (MAD)", "السعر للفرد (درهم)"], ["Places disponibles", "Available seats", "المقاعد المتاحة"], ["Véhicule", "Vehicle", "السيارة"], ["Photo de la voiture", "Car photo", "صورة السيارة"],
+  ["Le Maroc à portée", "Morocco within reach", "المغرب في متناول"],
+  ["de trajet", "of a ride", "رحلة"],
+  ["Du nord au sud,", "From north to south,", "من الشمال إلى الجنوب،"],
+  ["on avance ensemble.", "we move forward together.", "نتقدّم معًا."],
+  ["Régions couvertes", "Regions covered", "المناطق المغطاة"],
+  ["départ disponible", "departure available", "رحلة متاحة"],
 ];
 const T: Record<string, { en: string; ar: string }> = {};
 D.forEach(([f, en, ar]) => (T[f] = { en, ar }));
