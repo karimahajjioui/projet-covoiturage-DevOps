@@ -56,3 +56,19 @@ test('temps réel : un événement poussé arrive au navigateur connecté', asyn
   expect(got).toMatch(/event: notification/);
   server.close();
 });
+const token = () => jwt.sign({ id: 1, name: 'Karima' }, process.env.JWT_SECRET || 'dev-secret');
+test('POST /notifications/conversations sans jeton renvoie 401', async () => {
+  expect((await request(app).post('/notifications/conversations').send({ user_id: 2 })).statusCode).toBe(401);
+});
+test('discussion directe avec soi-même ou destinataire invalide : 400', async () => {
+  expect((await request(app).post('/notifications/conversations').set('Authorization', `Bearer ${token()}`).send({ user_id: 1 })).statusCode).toBe(400);
+  expect((await request(app).post('/notifications/conversations').set('Authorization', `Bearer ${token()}`).send({ user_id: 'abc' })).statusCode).toBe(400);
+});
+test('discussion directe : crée la conversation, puis la réutilise (pas de doublon)', async () => {
+  mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: 7 }] });
+  const a = await request(app).post('/notifications/conversations').set('Authorization', `Bearer ${token()}`).send({ user_id: 2, name: 'Sara' });
+  expect(a.statusCode).toBe(201); expect(a.body.id).toBe(7);
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: 7 }] });
+  const b = await request(app).post('/notifications/conversations').set('Authorization', `Bearer ${token()}`).send({ user_id: 2, name: 'Sara' });
+  expect(b.statusCode).toBe(200); expect(b.body.id).toBe(7);
+});

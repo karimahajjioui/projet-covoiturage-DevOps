@@ -64,6 +64,18 @@ app.get('/notifications/conversations', auth, async (req, res) => {
     return { id: c.id, route: c.route, other_id: me ? c.b_id : c.a_id, other_name: me ? c.b_name : c.a_name, last_text: c.last_text, unread: c.unread };
   }));
 });
+// Démarrer une discussion directe avec n'importe quel membre (depuis son profil). trip_id = 0 : pas lié à un trajet.
+app.post('/notifications/conversations', auth, async (req, res) => {
+  const other = Number(req.body && req.body.user_id);
+  const name = String((req.body && req.body.name) || 'Membre').slice(0, 80);
+  if (!Number.isInteger(other) || other <= 0 || other === req.user.id) return res.status(400).json({ error: 'destinataire invalide' });
+  const existing = await pool.query('SELECT id FROM conversations WHERE trip_id = 0 AND ((a_id = $1 AND b_id = $2) OR (a_id = $2 AND b_id = $1))', [req.user.id, other]);
+  if (existing.rows[0]) return res.json({ id: existing.rows[0].id });
+  const created = await pool.query(
+    "INSERT INTO conversations (trip_id, a_id, a_name, b_id, b_name, route) VALUES (0, $1, $2, $3, $4, 'Discussion directe') RETURNING id",
+    [req.user.id, req.user.name, other, name]);
+  res.status(201).json({ id: created.rows[0].id });
+});
 async function member(req, res) {
   const r = await pool.query('SELECT * FROM conversations WHERE id = $1 AND (a_id = $2 OR b_id = $2)', [Number(req.params.id) || 0, req.user.id]);
   if (!r.rows[0]) { res.status(404).json({ error: 'conversation introuvable' }); return null; }
