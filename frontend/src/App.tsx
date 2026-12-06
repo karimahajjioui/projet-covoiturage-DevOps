@@ -1,5 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
+import { pl } from "./i18n";
 import { Bookings, BookBox, LangMenu, MessagesPage, MyTrips, NotifMenu, Overlay, Provider, avatarOf, useS, type Query, type Ride } from "./features";
 import { getUser, logout, type User } from "./api";
 
@@ -170,7 +171,7 @@ export function RideCard({ ride, onOpen }: { ride: Ride; onOpen: () => void }) {
           <img src={ride.avatar} alt=""/>
           <div><strong>{ride.driver} <b><Icon name="shield" size={13}/></b></strong><span>{ride.car}</span></div>
         </button>
-        <em>{ride.seats} place{ride.seats > 1 ? "s" : ""}</em>
+        <em>{pl(ride.seats, "place")}</em>
       </div>
     </div>
   </article>;
@@ -213,7 +214,7 @@ function MoroccoDemoMap({ onExplore }: { onExplore: () => void }) {
 function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) => void }) {
   const { setQuery, setModal, rides: all } = useS();
   const counts: Record<string, number> = {}; all.forEach(r => { counts[r.from] = (counts[r.from] || 0) + 1; });
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => [c, `${n} trajet${n > 1 ? "s" : ""}`]);
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => [c, pl(n, "trajet")]);
   return <>
     <main>
       <section className="hero">
@@ -280,13 +281,13 @@ function Explorer({ openRide }: { openRide: (id: number) => void }) {
     <SearchBox compact onSubmit={setQuery}/>
     <section className="explore-layout">
       <div>
-        <div className="results-bar"><p><strong>{list.length} trajet{list.length > 1 ? "s" : ""}</strong>{query ? ` · ${query.from} → ${query.to}` : ""}</p><div><button className={sort === "time" ? "active" : ""} onClick={() => setSort("time")}>Départ le plus tôt</button><button className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Prix le plus bas</button></div></div>
+        <div className="results-bar"><p><strong>{pl(list.length, "trajet")}</strong>{query ? ` · ${query.from} → ${query.to}` : ""}</p><div><button className={sort === "time" ? "active" : ""} onClick={() => setSort("time")}>Départ le plus tôt</button><button className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Prix le plus bas</button></div></div>
         {list.length ? <div className="ride-grid list">{list.map(ride => <RideCard key={ride.id} ride={ride} onOpen={() => openRide(ride.id)}/>)}</div> : <div className="empty-state"><h2>Aucun trajet trouvé</h2><p>Essayez une autre ville, ou proposez ce trajet vous-même.</p><button className="button button-dark" onClick={() => setQuery(null)}>Voir tous les trajets</button></div>}
       </div>
       <aside className="map-card">
         <div className="map-label start">Casablanca</div><div className="map-label end">Rabat</div>
         <div className="map-route"><span/><i/><b/></div>
-        <div className="map-note"><Icon name="pin" size={18}/><span><strong>{list.length} départ{list.length > 1 ? "s" : ""} disponible{list.length > 1 ? "s" : ""}</strong>{query ? `${query.from} → ${query.to}` : "sur tout le Maroc"}</span></div>
+        <div className="map-note"><Icon name="pin" size={18}/><span><strong>{pl(list.length, "départ disponible")}</strong>{query ? `${query.from} → ${query.to}` : "sur tout le Maroc"}</span></div>
       </aside>
     </section>
   </main>;
@@ -301,7 +302,7 @@ function Profile({ name }: { name: string }) {
       <img src={avatarOf(name, profile.photo)} alt={name}/>
       <div><span><Icon name="shield" size={14}/> Profil vérifié</span><h1>{name}</h1><p>{profile.city}, Maroc · Membre depuis {profile.memberSince}</p></div>
       <button onClick={() => setModal("profile")}>Modifier le profil</button>
-      <footer><strong><Icon name="star" size={15}/> Membre</strong><strong><Icon name="car" size={16}/> {mine.length} trajet{mine.length > 1 ? "s" : ""}</strong><strong><Icon name="users" size={16}/> {bookings.length} réservation{bookings.length > 1 ? "s" : ""}</strong></footer>
+      <footer><strong><Icon name="star" size={15}/> Membre</strong><strong><Icon name="car" size={16}/> {pl(mine.length, "trajet")}</strong><strong><Icon name="users" size={16}/> {pl(bookings.length, "réservation")}</strong></footer>
     </section>
     <div className="profile-grid">
       <section><header><h2>À propos</h2><button onClick={() => setModal("profile")}>Modifier</button></header><p>{profile.bio}</p><div className="info-grid"><div><span>Langues</span><strong>Français · العربية · English</strong></div><div><span>Profession</span><strong>{profile.job}</strong></div></div><hr/><h3>Mon véhicule</h3><div className="car-info"><i>{profile.carPhoto ? <img src={profile.carPhoto} alt=""/> : <Icon name="car"/>}</i><div><strong>{profile.carName || "Aucun véhicule"}</strong><span>{profile.carName ? "Véhicule enregistré" : "Ajoutez-le via Modifier le profil"}</span></div></div></section>
