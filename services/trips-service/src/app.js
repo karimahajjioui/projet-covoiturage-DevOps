@@ -43,6 +43,15 @@ app.post('/trips', auth, async (req, res) => {
   if (!(Number(price) > 0) || !Number.isInteger(Number(seats)) || Number(seats) < 1 || Number(seats) > 8) {
     return res.status(400).json({ error: 'price > 0 et seats entre 1 et 8' });
   }
+  // Date de départ : format valide, date réelle, pas dans le passé
+  const dm = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(departure_time));
+  if (!dm) return res.status(400).json({ error: 'departure_time invalide (AAAA-MM-JJ HH:MM)' });
+  const [Y, Mo, D, H, Mi] = dm.slice(1).map(Number);
+  const dep = new Date(Date.UTC(Y, Mo - 1, D, H, Mi));
+  if (dep.getUTCFullYear() !== Y || dep.getUTCMonth() !== Mo - 1 || dep.getUTCDate() !== D || H > 23 || Mi > 59) {
+    return res.status(400).json({ error: 'date de départ inexistante' });
+  }
+  if (dep.getTime() < Date.now()) return res.status(400).json({ error: 'la date de départ doit être dans le futur' });
   const image = typeof car_image === 'string' && car_image.startsWith('data:image/') && car_image.length < 2000000 ? car_image : null;
   try {
     const result = await pool.query(
