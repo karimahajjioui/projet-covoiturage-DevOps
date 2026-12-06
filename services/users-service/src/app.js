@@ -133,6 +133,15 @@ app.post('/login', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// Profil public d'un autre membre (pour la page « profil » d'un conducteur/passager).
+// On ne renvoie JAMAIS l'e-mail, le téléphone ni la date de naissance.
+app.get('/profile/:id', auth, async (req, res) => {
+  const r = await pool.query('SELECT id, name, city, job, bio, car_name, email_verified, phone_verified, google_id, created_at FROM users WHERE id = $1', [Number(req.params.id) || 0]);
+  const u = r.rows[0];
+  if (!u) return res.status(404).json({ error: 'membre introuvable' });
+  res.json({ id: u.id, name: u.name, city: u.city, job: u.job, bio: u.bio, car_name: u.car_name,
+    email_verified: u.email_verified, phone_verified: u.phone_verified, google: !!u.google_id, created_at: u.created_at });
+});
 
 app.get('/me', auth, async (req, res) => {
   const u = (await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id])).rows[0];
