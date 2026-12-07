@@ -303,6 +303,7 @@ function Explorer({ openRide }: { openRide: (id: number) => void }) {
 
 function Profile({ name }: { name: string }) {
   const { profile, setModal, mine, bookings } = useS();
+  const isDriver = profile.role !== "passenger";
   return <main className="app-page narrow profile-page">
     <section className="profile-hero">
       <img src={avatarOf(name, profile.photo)} alt={name}/>
