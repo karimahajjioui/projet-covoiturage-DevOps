@@ -384,7 +384,46 @@ export function MessagesPage() {
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">
         <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button><div className="kebab"><button type="button" aria-label="Plus d'options" onClick={e => { e.stopPropagation(); setKebab(!kebab); }}>⋮</button>{kebab && <div className="kebab-menu" onClick={e => e.stopPropagation()}><button onClick={clearConv}>Effacer le contenu</button><button className="danger" onClick={delConv}>Supprimer la discussion</button></div>}</div></header>
-        <div className="chat">{msgs.map(m => <div key={m.id} className={(m.sender_id === user.id ? "bubble sent" : "bubble received") + (m.deleted_all ? " gone" : "")} onClick={e => { e.stopPropagation(); setSel(sel === m.id ? null : m.id); }}>{m.deleted_all ? <em>Ce message a été supprimé</em> : m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>{sel === m.id && <div className="msg-menu" onClick={e => e.stopPropagation()}>{!m.deleted_all && <button onClick={() => copyMsg(m)}>Copier</button>}<button className="danger" onClick={() => { setAsk(m); setSel(null); }}>Supprimer</button></div>}</div>)}<div ref={chatRef}/></div>
+        <div className="chat">
+           {msgs.map((m, index) => {
+    // 1. On compare la date du message actuel avec le précédent
+    const currentDate = new Date(m.created_at).toDateString();
+    const previousDate = index > 0 ? new Date(msgs[index - 1].created_at).toDateString() : null;
+    const showDate = currentDate !== previousDate;
+
+    // 2. La fonction pour formater la date
+    const formatDate = (dateStr: string) => {
+      const date = new Date(dateStr);
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+
+      // Compare les dates (sans l'heure)
+      if (date.toDateString() === today.toDateString()) return "Aujourd'hui";
+      if (date.toDateString() === yesterday.toDateString()) return "Hier";
+      
+      // Si c'est plus vieux, on affiche le jour et la date (ex: "samedi 12 octobre")
+      return date.toLocaleDateString("fr-FR", { weekday: 'long', day: 'numeric', month: 'long' });
+    };
+
+    return (
+      <React.Fragment key={m.id}>
+        {/* Affiche le séparateur de date SEULEMENT si la date a changé */}
+        {showDate && (
+          <div className="date-separator">
+            <span>{formatDate(m.created_at)}</span>
+          </div>
+        )}
+        
+        {/* La bulle de message normale */}
+        <div className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>
+          {m.text}
+          <time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>
+        </div>
+      </React.Fragment>
+    );
+  })}
+          {msgs.map(m => <div key={m.id} className={(m.sender_id === user.id ? "bubble sent" : "bubble received") + (m.deleted_all ? " gone" : "")} onClick={e => { e.stopPropagation(); setSel(sel === m.id ? null : m.id); }}>{m.deleted_all ? <em>Ce message a été supprimé</em> : m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>{sel === m.id && <div className="msg-menu" onClick={e => e.stopPropagation()}>{!m.deleted_all && <button onClick={() => copyMsg(m)}>Copier</button>}<button className="danger" onClick={() => { setAsk(m); setSel(null); }}>Supprimer</button></div>}</div>)}<div ref={chatRef}/></div>
         <form onSubmit={send}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>
       </section> : <section className="conversation"><div className="empty-state"><h2>Aucune conversation</h2><p>Une conversation s’ouvre dès qu’une demande de réservation est envoyée.</p></div></section>}
     </div>
