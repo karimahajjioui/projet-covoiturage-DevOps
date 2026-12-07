@@ -100,6 +100,28 @@ app.post('/notifications/conversations/:id/read', auth, async (req, res) => {
   res.json({ ok: true });
 });
 
+// Supprimer toutes les notifications, ou une seule
+app.delete('/notifications/all', auth, async (req, res) => {
+  await pool.query('DELETE FROM notifications WHERE user_id = $1', [req.user.id]);
+  res.json({ ok: true });
+});
+app.delete('/notifications/:id', auth, async (req, res) => {
+  await pool.query('DELETE FROM notifications WHERE id = $1 AND user_id = $2', [Number(req.params.id) || 0, req.user.id]);
+  res.json({ ok: true });
+});
+// Supprimer une conversation (les messages partent avec : ON DELETE CASCADE)
+app.delete('/notifications/conversations/:id', auth, async (req, res) => {
+  if (!(await member(req, res))) return;
+  await pool.query('DELETE FROM conversations WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+});
+// Supprimer un de ses messages
+app.delete('/notifications/conversations/:id/messages/:mid', auth, async (req, res) => {
+  if (!(await member(req, res))) return;
+  await pool.query('DELETE FROM messages WHERE id = $1 AND conv_id = $2 AND sender_id = $3', [Number(req.params.mid) || 0, req.params.id, req.user.id]);
+  res.json({ ok: true });
+});
+
 // ---------- Temps réel (Server-Sent Events) ----------
 // Chaque navigateur connecté garde une connexion ouverte ; on y « pousse » un signal dès qu'il y a du nouveau.
 const streams = new Map(); // userId -> Set(res)
