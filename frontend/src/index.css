@@ -523,3 +523,5 @@ footer > div { display: flex; gap: 22px; }
 .conversation { display: flex; flex-direction: column; height: calc(100vh - 230px); min-height: 420px; }
 .conversation .chat { flex: 1; min-height: 0; overflow-y: auto; }
 .conversation > form { flex-shrink: 0; position: sticky; bottom: 0; background: #fff; }
+.pp .pp-btn { background: var(--navy); color: #fff; padding: 12px 18px; }
+.pp .pp-btn:hover { background: var(--navy-2); }
