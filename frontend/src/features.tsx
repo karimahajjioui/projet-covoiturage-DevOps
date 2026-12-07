@@ -119,6 +119,7 @@ export function Provider({ user, children }: { user: User; children: ReactNode }
     setLang: l => { localStorage.setItem("rafiq_lang", l); setLangS(l); },
     setProfile: async p => {
       const body: Record<string, unknown> = {};
+      if (p.role !== undefined) body.role = p.role;
       if (p.photo !== undefined) body.photo = p.photo; if (p.carPhoto !== undefined) body.car_photo = p.carPhoto; if (p.carName !== undefined) body.car_name = p.carName;
       if (p.bio !== undefined) body.bio = p.bio; if (p.city !== undefined) body.city = p.city; if (p.job !== undefined) body.job = p.job;
       await guard(async () => { const r = await api<{ token?: string }>("/users/me", "PUT", body); if (r.token) setToken(r.token); }, "Profil mis à jour ✓");
@@ -209,16 +210,29 @@ function RideForm({ close }: { close: () => void }) {
 function ProfileForm({ close }: { close: () => void }) {
   const { profile, setProfile } = useS(); const [p, setP] = useState(profile); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = (k: keyof Profile, v: string) => setP(x => ({ ...x, [k]: v }));
-  return <Shell title="Modifier le profil" close={close}><form className="fm-form" onSubmit={async e => { e.preventDefault(); setBusy(true); try { await setProfile({ photo: p.photo, carPhoto: p.carPhoto, carName: p.carName, bio: p.bio, city: p.city, job: p.job }); close(); } catch (x) { setErr(x instanceof Error ? x.message : "Erreur"); } finally { setBusy(false); } }}>
+  return <Shell title="Modifier le profil" close={close}><form className="fm-form" onSubmit={async e => { e.preventDefault(); setBusy(true); try { await setProfile({ photo: p.photo, carPhoto: p.carPhoto, carName: p.carName, bio: p.bio, city: p.city, job: p.job, role: p.role }); close(); } catch (x) { setErr(x instanceof Error ? x.message : "Erreur"); } finally { setBusy(false); } }}>
     <PhotoPick round value={p.photo} onChange={v => set("photo", v)} label="Changer ma photo"/>
     <div className="fm-row"><label><span>Ville</span><select value={p.city} onChange={e => set("city", e.target.value)}><CityOptions/></select></label><label><span>Profession</span><input value={p.job} onChange={e => set("job", e.target.value)}/></label></div>
+    <label><span>Je suis</span>
+  <select value={p.role} onChange={e => set("role", e.target.value)}>
+    {profile.role === "passenger" && <option value="passenger">Passager</option>}
+    <option value="driver">Conducteur</option>
+    <option value="both">Les deux</option>
+  </select>
+  {profile.role !== "passenger" && (
+    <small className="modal-note">Un conducteur ne peut pas redevenir passager.</small>
+  )}
+</label>
     <label><span>Téléphone (vérifié, non modifiable)</span><input value={profile.phone} disabled/></label>
     <label><span>À propos de moi</span><textarea rows={3} value={p.bio} onChange={e => set("bio", e.target.value)}/></label>
+    {p.role !== "passenger" && (
+    <>
     <label><span>Mon véhicule</span><input value={p.carName} onChange={e => set("carName", e.target.value)} placeholder="Volkswagen Golf · Gris"/></label>
-    <PhotoPick value={p.carPhoto} onChange={v => set("carPhoto", v)} label="Photo de ma voiture"/>
+    <PhotoPick value={p.carPhoto} onChange={v => set("carPhoto", v)} label="Photo de ma voiture"/></>)}
     {err && <div className="auth-error">{err}</div>}
     <button className="auth-submit" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</button></form></Shell>;
-}
+  
+  }
 function ProfileView({ id, name, close }: { id: number; name: string; close: () => void }) {
   const { user, startChat } = useS(); const [p, setP] = useState<PublicProfile | null>(null); const [err, setErr] = useState("");
   useEffect(() => { api<PublicProfile>(`/users/profile/${id}`).then(setP).catch(e => setErr(e instanceof Error ? e.message : "Erreur")); }, [id]);
