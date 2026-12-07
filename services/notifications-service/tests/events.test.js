@@ -99,3 +99,7 @@ test('DELETE /notifications/5 avec jeton : supprime la notification du demandeur
   expect(del).toHaveLength(1);
   expect(del[0][1]).toEqual([5, 1]);
 });
+test('POST /notifications/batch-delete et /conversations/1/clear sans jeton renvoient 401', async () => {
+  expect((await request(app).post('/notifications/batch-delete').send({ ids: [1] })).statusCode).toBe(401);
+  expect((await request(app).post('/notifications/conversations/1/clear')).statusCode).toBe(401);
+});
