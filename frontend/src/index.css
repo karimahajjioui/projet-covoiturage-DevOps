@@ -701,3 +701,20 @@ footer > div { display: flex; gap: 22px; }
   background: #cbd5e1;
   border-radius: 10px;
 }
+.kebab{position:relative;margin-left:auto}
+.kebab>button{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;padding:4px 10px;border-radius:8px}
+.kebab>button:hover{background:#f1f3f2}
+.kebab-menu{position:absolute;right:0;top:100%;z-index:40;min-width:210px;background:#fff;border:1px solid #e3e6e4;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;display:flex;flex-direction:column}
+.kebab-menu button,.msg-menu button{background:none;border:0;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
+.kebab-menu button:hover,.msg-menu button:hover{background:#f1f3f2}
+.kebab-menu .danger,.msg-menu .danger{color:#c0392b}
+.bubble{position:relative;cursor:pointer}
+.bubble.gone{font-style:italic;opacity:.7}
+.msg-menu{position:absolute;top:calc(100% + 4px);z-index:30;background:#fff;color:#111;border:1px solid #e3e6e4;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;display:flex;flex-direction:column;font-style:normal}
+.bubble.sent .msg-menu{right:0}
+.bubble.received .msg-menu{left:0}
+.del-modal{background:#fff;border-radius:16px;padding:20px;width:min(340px,90vw);display:flex;flex-direction:column;gap:8px;margin:auto}
+.del-modal h3{margin:0 0 6px}
+.del-modal button{padding:12px;border-radius:10px;border:1px solid #e3e6e4;background:#fff;cursor:pointer;font:inherit;color:#c0392b}
+.del-modal .cancel{color:inherit}
+.pop-item input[type=checkbox]{margin-right:8px}
