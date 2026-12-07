@@ -144,8 +144,7 @@ async function handleEvent(event) {
       await pool.query('INSERT INTO messages (conv_id, sender_id, text) VALUES ($1, $2, $3)', [c.rows[0].id, event.driver_id, `Salam ! Votre réservation est confirmée${route}. À bientôt.`]);
       push(event.user_id, 'message', { conv_id: c.rows[0].id });
     }
-  } else if (event.type === 'booking.rejected') {
-    } else if (event.type === 'booking.rejected') {
+  } else if (event.type === 'booking.rejected'){
 await notify(event.user_id, `${event.driver_name || 'Le conducteur'} a refusé votre demande${route}`);
 if (event.driver_id) {
 const c = await pool.query(
