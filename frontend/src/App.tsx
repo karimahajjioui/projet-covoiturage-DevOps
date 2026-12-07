@@ -318,7 +318,7 @@ className="info-grid"><div><span>Profession</span><strong>{profile.job}</strong>
   <>
     <hr/>
     <h3>Mon véhicule</h3>
-    <div className="car-info">...</div>
+    <div className="car-info"><i>{profile.carPhoto ? <img src={profile.carPhoto} alt=""/> : <Icon name="car"/>}</i><div><strong>{profile.carName || "Aucun véhicule"}</strong><span>{profile.carName ? "Véhicule enregistré" : "Ajoutez-le via Modifier le profil"}</span></div></div>
   </>
 )}
 </section>

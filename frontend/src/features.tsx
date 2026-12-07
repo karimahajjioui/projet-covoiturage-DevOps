@@ -5,6 +5,7 @@ import { todayISO } from "./DateSelect";
 import { pl, translate, tx } from "./i18n";
 import { CalendarPick } from "./CalendarPick";
 import { TimePick } from "./TimePick";
+import React from 'react';
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
@@ -290,9 +291,10 @@ export function Overlay({ selected, close }: { selected: number | null; close: (
 }
 
 export function MessagesPage() {
+  const chatRef = useRef<HTMLDivElement>(null);
   const { convs, readConv, refresh, user, focusConv, viewProfile } = useS();
   const [active, setActive] = useState<number | undefined>(focusConv ?? convs[0]?.id); const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [text, setText] = useState(""); const [q, setQ] = useState(""); const end = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState(""); const [q, setQ] = useState("");
   const c = convs.find(x => x.id === active);
   useEffect(() => { if (active === undefined && convs[0]) setActive(convs[0].id); }, [convs, active]);
   useEffect(() => { if (focusConv !== null) setActive(focusConv); }, [focusConv]);
@@ -303,19 +305,70 @@ export function MessagesPage() {
     const t = setInterval(f, typeof EventSource !== "undefined" ? 15000 : 3000);
     return () => { on = false; clearInterval(t); window.removeEventListener("rafiq-message", f); };
   }, [active]);
-  useEffect(() => { if (active !== undefined) { if (convs.find(x => x.id === active)?.unread) readConv(active).catch(() => {}); } end.current?.scrollIntoView({ block: "end" }); }, [active, msgs.length, convs]); // eslint-disable-line
+  useEffect(() => { if (active !== undefined) { if (convs.find(x => x.id === active)?.unread) readConv(active).catch(() => {}); } chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight }); }, [active, msgs.length, convs]); // eslint-disable-line
   const send = async (e: FormEvent) => {
     e.preventDefault(); const t = text.trim(); if (!t || active === undefined) return; setText("");
     const m = await api<Msg>(`/notifications/conversations/${active}/messages`, "POST", { text: t }); setMsgs(x => [...x, m]); refresh();
   };
-  return <main className="app-page narrow">
+  return <main 
+  className="app-page narrow" 
+  style={{ 
+    height: 'calc(100vh - 76px)', 
+    display: 'flex', 
+    flexDirection: 'column',
+    overflow: 'hidden',
+    paddingTop: '20px',
+    paddingBottom: '20px',
+    margin: '0 auto'
+  }}
+>
     <section className="page-head"><div><span className="eyebrow">Votre communauté</span><h1>Messages</h1><p>Échangez avec vos conducteurs et passagers.</p></div></section>
-    <div className="messages-panel">
+    <div className="messages-panel" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex' }}>
       <aside><div className="message-search"><Icon name="search" size={16}/><input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher"/></div>
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">
         <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button></header>
-        <div className="chat">{msgs.map(m => <div key={m.id} className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>{m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time></div>)}<div ref={end}/></div>
+        <div className="chat">
+  {msgs.map((m, index) => {
+    // 1. On compare la date du message actuel avec le précédent
+    const currentDate = new Date(m.created_at).toDateString();
+    const previousDate = index > 0 ? new Date(msgs[index - 1].created_at).toDateString() : null;
+    const showDate = currentDate !== previousDate;
+
+    // 2. La fonction pour formater la date
+    const formatDate = (dateStr: string) => {
+      const date = new Date(dateStr);
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+
+      // Compare les dates (sans l'heure)
+      if (date.toDateString() === today.toDateString()) return "Aujourd'hui";
+      if (date.toDateString() === yesterday.toDateString()) return "Hier";
+      
+      // Si c'est plus vieux, on affiche le jour et la date (ex: "samedi 12 octobre")
+      return date.toLocaleDateString("fr-FR", { weekday: 'long', day: 'numeric', month: 'long' });
+    };
+
+    return (
+      <React.Fragment key={m.id}>
+        {/* Affiche le séparateur de date SEULEMENT si la date a changé */}
+        {showDate && (
+          <div className="date-separator">
+            <span>{formatDate(m.created_at)}</span>
+          </div>
+        )}
+        
+        {/* La bulle de message normale */}
+        <div className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>
+          {m.text}
+          <time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>
+        </div>
+      </React.Fragment>
+    );
+  })}
+</div>
+
         <form onSubmit={send}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>
       </section> : <section className="conversation"><div className="empty-state"><h2>Aucune conversation</h2><p>Une conversation s’ouvre dès qu’une demande de réservation est envoyée.</p></div></section>}
     </div>
