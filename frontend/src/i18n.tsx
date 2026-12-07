@@ -23,6 +23,7 @@ const D: [string, string, string][] = [
   ["Votre prochain trajet commence ici", "Your next ride starts here", "رحلتك القادمة تبدأ هنا"], ["Aucun trajet trouvé", "No rides found", "لم يتم العثور على رحلات"], ["Carte des trajets", "Ride map", "خريطة الرحلات"], ["Ouvrir la carte", "Open the map", "افتح الخريطة"],
   ["Demandes de réservation", "Booking requests", "طلبات الحجز"],
   ["Désolé, je ne peux pas accepter votre demande pour ce trajet.", "Sorry, I can't accept your request for this ride.", "عذرا، لا أستطيع قبول طلبك لهذه الرحلة."],
+  ["Départ : tous", "From: all", "المغادرة: الكل"], ["Arrivée : toutes", "To: all", "الوجهة: الكل"], ["Effacer ×", "Clear ×", "مسح ×"], ["Aucun trajet ne correspond.", "No ride matches.", "لا توجد رحلة مطابقة."],
 ];
 
 const EXTRA: [string, string, string][] = [
