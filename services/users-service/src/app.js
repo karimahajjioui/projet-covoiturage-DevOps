@@ -159,10 +159,18 @@ app.put('/me', auth, async (req, res) => {
   const b = req.body || {};
   const text = (v, n) => (v === undefined ? undefined : String(v).slice(0, n));
   const img = (v) => (v === undefined ? undefined : v === '' || v === null ? null : isImg(v) ? v : undefined);
-  const fields = { name: text(b.name, 80), city: text(b.city, 60), job: text(b.job, 80), bio: text(b.bio, 500), car_name: text(b.car_name, 80), photo: img(b.photo), car_photo: img(b.car_photo) };
+  const fields = { name: text(b.name, 80), city: text(b.city, 60), job: text(b.job, 80), bio: text(b.bio, 500), car_name: text(b.car_name, 80), photo: img(b.photo),role: b.role === undefined ? undefined : (['passenger', 'driver', 'both'].includes(b.role) ? b.role :
+undefined), car_photo: img(b.car_photo) };
   if (fields.name !== undefined && fields.name.trim().length < 2) return res.status(400).json({ error: 'nom trop court' });
   const keys = Object.keys(fields).filter((k) => fields[k] !== undefined);
   if (!keys.length) return res.status(400).json({ error: 'rien à modifier' });
+  if (fields.role !== undefined) {
+  const cur = (await pool.query('SELECT role FROM users WHERE id = $1', [req.user.id])).rows[0];
+  // Si l'utilisateur actuel n'est pas un passager et qu'il essaie de le devenir
+  if (cur && cur.role !== 'passenger' && fields.role === 'passenger') {
+    return res.status(400).json({ error: 'un conducteur ne peut pas redevenir passager' });
+  }
+}
   const r = await pool.query(`UPDATE users SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1 RETURNING *`, [req.user.id, ...keys.map((k) => fields[k])]);
   const u = r.rows[0];
   res.json({ ...profileOf(u), token: sign(u) });
