@@ -303,15 +303,16 @@ function Explorer({ openRide }: { openRide: (id: number) => void }) {
 
 function Profile({ name }: { name: string }) {
   const { profile, setModal, mine, bookings } = useS();
+  const isDriver = profile.role !== "passenger";
   return <main className="app-page narrow profile-page">
     <section className="profile-hero">
       <img src={avatarOf(name, profile.photo)} alt={name}/>
       <div><span><Icon name="shield" size={14}/> Profil vérifié</span><h1>{name}</h1><p>{`${profile.city ? profile.city + ", " : ""}Maroc · Membre depuis ${profile.memberSince}`}</p></div>
       <button onClick={() => setModal("profile")}>Modifier le profil</button>
-      <footer><strong><Icon name="star" size={15}/> Membre</strong><strong><Icon name="car" size={16}/> {pl(mine.length, "trajet")}</strong><strong><Icon name="users" size={16}/> {pl(bookings.length, "réservation")}</strong></footer>
+      <footer><strong><Icon name="star" size={15}/> Membre</strong>{isDriver && <strong><Icon name="car" size={16}/> {pl(mine.length, "trajet")}</strong>}<strong><Icon name="users" size={16}/> {pl(bookings.length, "réservation")}</strong></footer>
     </section>
     <div className="profile-grid">
-      <section><header><h2>À propos</h2><button onClick={() => setModal("profile")}>Modifier</button></header><p>{profile.bio}</p><div className="info-grid"><div><span>Langues</span><strong>Français · العربية · English</strong></div><div><span>Profession</span><strong>{profile.job}</strong></div></div><hr/><h3>Mon véhicule</h3><div className="car-info"><i>{profile.carPhoto ? <img src={profile.carPhoto} alt=""/> : <Icon name="car"/>}</i><div><strong>{profile.carName || "Aucun véhicule"}</strong><span>{profile.carName ? "Véhicule enregistré" : "Ajoutez-le via Modifier le profil"}</span></div></div></section>
+      <section><header><h2>À propos</h2><button onClick={() => setModal("profile")}>Modifier</button></header><p>{profile.bio}</p>{profile.job && <div className="info-grid"><div><span>Profession</span><strong>{profile.job}</strong></div></div>}{isDriver && <><hr/><h3>Mon véhicule</h3><div className="car-info"><i>{profile.carPhoto ? <img src={profile.carPhoto} alt=""/> : <Icon name="car"/>}</i><div><strong>{profile.carName || "Aucun véhicule"}</strong><span>{profile.carName ? "Véhicule enregistré" : "Ajoutez-le via Modifier le profil"}</span></div></div></>}</section>
       <aside><h2>Confiance & sécurité</h2>{([["Téléphone vérifié", profile.verified.phone], ["Adresse e-mail confirmée", profile.verified.email], ["Compte Google lié", profile.verified.google]] as [string, boolean][]).filter(x => x[1]).map(x => <div key={x[0]}><i><Icon name="check" size={15}/></i><span><strong>{x[0]}</strong><small>Vérifié</small></span></div>)}</aside>
     </div>
   </main>;
