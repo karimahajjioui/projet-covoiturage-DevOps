@@ -7,7 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:e2e": "vitest run tests/e2e.test.tsx tests/signup.e2e.test.tsx",
-    "test": "vitest run tests/clickable.test.tsx tests/behaviour.test.tsx"
+    "test": "vitest run tests/clickable.test.tsx tests/behaviour.test.tsx tests/booking-detail.test.tsx tests/reservations.test.tsx"
   },
   "dependencies": {
     "react": "^19.0.0",

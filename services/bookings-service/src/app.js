@@ -173,18 +173,22 @@ app.post('/bookings/internal/trips/:id/cancelled', async (req, res) => {
 // Annuler une réservation
 app.delete('/bookings/:id', auth, async (req, res) => {
   try {
-    const result = await pool.query(
-      'DELETE FROM bookings WHERE id = $1 AND user_id = $2 RETURNING *',
-      [req.params.id, req.user.id]
-    );
-    if (result.rows.length === 0) return res.status(404).json({ error: 'réservation introuvable' });
-    const b = result.rows[0];
+    const found = await pool.query('SELECT * FROM bookings WHERE id = $1 AND user_id = $2', [Number(req.params.id) || 0, req.user.id]);
+    const b = found.rows[0];
+    if (!b) return res.status(404).json({ error: 'réservation introuvable' });
+    // Déjà refusée ou annulée : on la retire simplement de la liste du passager
+    if (b.status === 'rejected' || b.status === 'cancelled') {
+      await pool.query('DELETE FROM bookings WHERE id = $1', [b.id]);
+      return res.json({ message: 'réservation supprimée' });
+    }
+    // Sinon on GARDE la ligne avec le statut « cancelled » : le conducteur voit qu'elle a été annulée
+    await pool.query("UPDATE bookings SET status = 'cancelled' WHERE id = $1", [b.id]);
     const seats = b.adults + b.children;
     if (b.status === 'confirmed') {
       await changeSeats(b.trip_id, seats);
       if (b.return_trip_id) await changeSeats(b.return_trip_id, seats);
     }
-    if (b.status !== 'rejected') events.publish({ type: 'booking.cancelled', booking_id: b.id, trip_id: b.trip_id, user_id: req.user.id, user_name: req.user.name,
+    events.publish({ type: 'booking.cancelled', booking_id: b.id, trip_id: b.trip_id, user_id: req.user.id, user_name: req.user.name,
       driver_id: b.driver_id, from_city: b.from_city, to_city: b.to_city });
     res.json({ message: 'réservation annulée' });
   } catch (err) {
