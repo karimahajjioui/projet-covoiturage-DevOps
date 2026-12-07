@@ -276,9 +276,9 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
 function Explorer({ openRide }: { openRide: (id: number) => void }) {
   const { rides: all, query, setQuery } = useS();
   const canDrive = useCanDrive();
-  const [sort, setSort] = useState<"time" | "price">("time");
+  const [sort, setSort] = useState<"time" | "price" | null>(null);
   let list = query ? all.filter(r => r.from === query.from && r.to === query.to && r.seats >= parseInt(query.seats) && (!query.date || r.date === query.date)) : all;
-  list = [...list].sort(sort === "price" ? (a, b) => a.price - b.price : (a, b) => a.time.localeCompare(b.time));
+  if (sort) list = [...list].sort(sort === "price" ? (a, b) => a.price - b.price : (a, b) => a.time.localeCompare(b.time));
   return <main className="app-page">
     <section className="page-head">
       <div><span className="eyebrow">Explorer le Maroc</span><h1>Où souhaitez-vous aller ?</h1><p>Trouvez le trajet qui vous ressemble parmi les départs disponibles.</p></div>
@@ -287,11 +287,11 @@ function Explorer({ openRide }: { openRide: (id: number) => void }) {
     <SearchBox compact onSubmit={setQuery}/>
     <section className="explore-layout">
       <div>
-        <div className="results-bar"><p><strong>{pl(list.length, "trajet")}</strong>{query ? ` · ${query.from} → ${query.to}` : ""}</p><div><button className={sort === "time" ? "active" : ""} onClick={() => setSort("time")}>Départ le plus tôt</button><button className={sort === "price" ? "active" : ""} onClick={() => setSort("price")}>Prix le plus bas</button></div></div>
+        <div className="results-bar"><p><strong>{pl(list.length, "trajet")}</strong>{query ? ` · ${query.from} → ${query.to}` : ""}</p><div><button className={sort === "time" ? "active" : ""} onClick={() => setSort(sort === "time" ? null : "time")}>Départ le plus tôt{sort === "time" && <span aria-label="Retirer le filtre"> ×</span>}</button><button className={sort === "price" ? "active" : ""} onClick={() => setSort(sort === "price" ? null : "price")}>Prix le plus bas{sort === "price" && <span aria-label="Retirer le filtre"> ×</span>}</button></div></div>
         {list.length ? <div className="ride-grid list">{list.map(ride => <RideCard key={ride.id} ride={ride} onOpen={() => openRide(ride.id)}/>)}</div> : <div className="empty-state"><h2>Aucun trajet trouvé</h2><p>{canDrive ? "Essayez une autre ville, ou proposez ce trajet vous-même." : "Essayez une autre ville ou une autre date."}</p><button className="button button-dark" onClick={() => setQuery(null)}>Voir tous les trajets</button></div>}
       </div>
       <aside className="map-card">
-        <div className="map-label start">Casablanca</div><div className="map-label end">Rabat</div>
+                <div className="map-label start">{query ? query.from : "Maroc"}</div><div className="map-label end">{query ? query.to : "Maroc"}</div>
         <div className="map-route"><span/><i/><b/></div>
         <div className="map-note"><Icon name="pin" size={18}/><span><strong>{pl(list.length, "départ disponible")}</strong>{query ? `${query.from} → ${query.to}` : "sur tout le Maroc"}</span></div>
       </aside>
