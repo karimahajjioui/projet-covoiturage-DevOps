@@ -343,13 +343,23 @@ export function BookBox({ ride }: { ride: Ride }) {
 
 const statusFr: Record<string, string> = { pending: "En attente", confirmed: "Confirmée", rejected: "Refusée" };
 export function MyTrips({ openRide }: { openRide: (id: number) => void }) {
-  const { mine, delRide, setModal, requests, decide, viewProfile } = useS();
+  const { mine, delRide, setModal, requests, decide, lang, viewProfile } = useS();
+  const [qf, setQf] = useState(""); const [qt, setQt] = useState(""); const [qd, setQd] = useState("");
+  const shown = mine.filter(r => (!qf || r.from === qf) && (!qt || r.to === qt) && (!qd || r.date === qd));
+  const clear = () => { setQf(""); setQt(""); setQd(""); };
   return <main className="app-page narrow">
     <section className="page-head"><div><span className="eyebrow">Espace conducteur</span><h1>Mes trajets</h1><p>Publiez, gérez et retrouvez tous vos départs.</p></div><button className="button button-dark" onClick={() => setModal("ride")}><Icon name="plus" size={17}/> Proposer un trajet</button></section>
     {requests.length > 0 && <section className="req-box"><h3>Réservations reçues</h3>{requests.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><button type="button" className="name-link" onClick={() => viewProfile(b.user_id, b.user_name || "Passager")}><strong>{b.user_name || "Passager"}</strong></button><span>{b.from_city} → {b.to_city} · {people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>
       {b.status === "pending" ? <div className="bk-btns"><button className="ok" onClick={() => decide(b.id, true).catch(() => {})}>Confirmer</button><button onClick={() => decide(b.id, false).catch(() => {})}>Refuser</button></div> : <span/>}</div>)}</section>}
+      {mine.length > 0 && <div className="mine-search">
+      <select value={qf} onChange={e => setQf(e.target.value)}><option value="">Départ : tous</option><CityOptions/></select>
+      <select value={qt} onChange={e => setQt(e.target.value)}><option value="">Arrivée : toutes</option><CityOptions/></select>
+      <div className="mine-date"><CalendarPick lang={lang} value={qd} min={todayISO(-365)} onChange={setQd}/></div>
+      {(qf || qt || qd) && <button onClick={clear}>Effacer ×</button>}
+    </div>}
     {mine.length === 0 ? <div className="empty-state"><i><Icon name="car" size={28}/></i><h2>Votre prochain trajet commence ici</h2><p>Partagez votre route avec des passagers qui vont dans la même direction.</p><button className="button button-dark" onClick={() => setModal("ride")}>Créer un trajet <Icon name="arrow" size={17}/></button></div>
-      : <div className="ride-grid">{mine.map(r => <div key={r.id} className="mine"><RideCard ride={r} onOpen={() => openRide(r.id)}/><button className="mine-del" onClick={() => { if (confirm(tx("Supprimer ce trajet ? Les réservations seront annulées et les passagers prévenus."))) delRide(r.id).catch(() => {}); }}>Supprimer</button></div>)}</div>}
+      : <div className="ride-grid">{shown.map(r => <div key={r.id} className="mine"><RideCard ride={r} onOpen={() => openRide(r.id)}/><button className="mine-del" onClick={() => { if (confirm(tx("Supprimer ce trajet ? Les réservations seront annulées et les passagers prévenus."))) delRide(r.id).catch(() => {}); }}>Supprimer</button></div>)}</div>}
+    {mine.length > 0 && shown.length === 0 && <p className="pop-empty">{tx("Aucun trajet ne correspond.")}</p>}
   </main>;
 }
 
