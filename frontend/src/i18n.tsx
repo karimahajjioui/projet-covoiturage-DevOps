@@ -149,6 +149,10 @@ const EXTRA: [string, string, string][] = [
   ["Heure", "Hour", "الساعة"], ["Minutes", "Minutes", "الدقائق"],
   ["Retirer le filtre", "Remove filter", "إزالة التصفية"],
   ["Maroc", "Morocco", "المغرب"],
+  ["Détails de la réservation", "Booking details", "تفاصيل الحجز"], ["Prix par personne", "Price per person", "السعر للفرد"], ["Réservation n°", "Booking no.", "رقم الحجز"],
+  ["Trajet introuvable : il a peut-être été supprimé par le conducteur.", "Ride not found: the driver may have deleted it.", "الرحلة غير موجودة: ربما حذفها السائق."], ["Véhicule non précisé", "Vehicle not specified", "المركبة غير محددة"],
+  ["Annulée", "Cancelled", "ملغاة"], ["Annulées", "Cancelled", "الملغاة"], ["Confirmées", "Confirmed", "المؤكدة"], ["Refusées / annulées", "Declined / cancelled", "المرفوضة / الملغاة"],
+  ["Passagers du trajet", "Passengers on this ride", "ركاب الرحلة"], ["Aucun passager pour le moment.", "No passengers yet.", "لا يوجد ركاب حاليًا."],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};

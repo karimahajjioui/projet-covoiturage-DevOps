@@ -47,3 +47,8 @@ test("l'annulation d'un trajet par un autre service exige la clé interne", asyn
   const { app } = require('../src/app');
   expect((await request(app).post('/bookings/internal/trips/1/cancelled')).statusCode).toBe(403);
 });
+
+test('DELETE /bookings/1 sans jeton renvoie 401', async () => {
+  const res = await request(app).delete('/bookings/1');
+  expect(res.statusCode).toBe(401);
+});
