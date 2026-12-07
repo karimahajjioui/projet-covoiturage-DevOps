@@ -5,6 +5,7 @@ import { todayISO } from "./DateSelect";
 import { pl, translate, tx } from "./i18n";
 import { CalendarPick } from "./CalendarPick";
 import { TimePick } from "./TimePick";
+import React from 'react';
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
@@ -333,9 +334,10 @@ export function Overlay({ selected, close }: { selected: number | null; close: (
 }
 
 export function MessagesPage() {
+  const chatRef = useRef<HTMLDivElement>(null);
   const { convs, readConv, refresh, user, focusConv, viewProfile } = useS();
   const [active, setActive] = useState<number | undefined>(focusConv ?? convs[0]?.id); const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [text, setText] = useState(""); const [q, setQ] = useState(""); const end = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState(""); const [q, setQ] = useState("");
   const c = convs.find(x => x.id === active);
   useEffect(() => { if (active === undefined && convs[0]) setActive(convs[0].id); }, [convs, active]);
   useEffect(() => { if (focusConv !== null) setActive(focusConv); }, [focusConv]);
@@ -358,9 +360,20 @@ export function MessagesPage() {
     e.preventDefault(); const t = text.trim(); if (!t || active === undefined) return; setText("");
     const m = await api<Msg>(`/notifications/conversations/${active}/messages`, "POST", { text: t }); setMsgs(x => [...x, m]); refresh();
   };
-  return <main className="app-page narrow">
+  return <main 
+  className="app-page narrow" 
+  style={{ 
+    height: 'calc(100vh - 76px)', 
+    display: 'flex', 
+    flexDirection: 'column',
+    overflow: 'hidden',
+    paddingTop: '20px',
+    paddingBottom: '20px',
+    margin: '0 auto'
+  }}
+>
     <section className="page-head"><div><span className="eyebrow">Votre communauté</span><h1>Messages</h1><p>Échangez avec vos conducteurs et passagers.</p></div></section>
-    <div className="messages-panel">
+    <div className="messages-panel" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex' }}>
       <aside><div className="message-search"><Icon name="search" size={16}/><input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher"/></div>
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">
