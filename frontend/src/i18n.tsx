@@ -149,6 +149,10 @@ const EXTRA: [string, string, string][] = [
   ["Annulée", "Cancelled", "ملغاة"], ["Annulées", "Cancelled", "الملغاة"], ["Confirmées", "Confirmed", "المؤكدة"], ["Refusées / annulées", "Declined / cancelled", "المرفوضة / الملغاة"],
   ["Passagers du trajet", "Passengers on this ride", "ركاب الرحلة"], ["Aucun passager pour le moment.", "No passengers yet.", "لا يوجد ركاب حاليًا."],
   ["restantes", "left", "متبقية"],
+    ["Tout effacer", "Clear all", "مسح الكل"], ["Tout effacer ?", "Clear all?", "مسح الكل؟"],
+  ["Supprimer la conversation", "Delete conversation", "حذف المحادثة"],
+  ["Supprimer cette conversation pour les deux personnes ?", "Delete this conversation for both people?", "حذف هذه المحادثة للطرفين؟"],
+  ["Supprimer le message", "Delete message", "حذف الرسالة"],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};
