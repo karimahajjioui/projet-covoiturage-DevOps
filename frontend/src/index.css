@@ -520,3 +520,6 @@ footer > div { display: flex; gap: 22px; }
 .time-pick { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 .time-pick b { color: var(--navy); font-size: 18px; }
 .fm-form .time-pick select { width: 100%; }
+.conversation { display: flex; flex-direction: column; height: calc(100vh - 230px); min-height: 420px; }
+.conversation .chat { flex: 1; min-height: 0; overflow-y: auto; }
+.conversation > form { flex-shrink: 0; position: sticky; bottom: 0; background: #fff; }
