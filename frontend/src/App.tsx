@@ -3,6 +3,8 @@ import AuthPage from "./AuthPage";
 import { pl } from "./i18n";
 import { Bookings, BookBox, LangMenu, MessagesPage, MyTrips, NotifMenu, Overlay, Provider, avatarOf, useCanDrive, useS, type Query, type Ride } from "./features";
 import { getUser, logout, type User } from "./api";
+import { DateSelect, todayISO } from "./DateSelect";
+import { CalendarPick } from "./CalendarPick";
 
 type Page = "accueil" | "explorer" | "trajets" | "messages" | "reservations" | "profil";
 type IconName =
@@ -137,6 +139,7 @@ function Header({ page, onNavigate, user, onLogout }: { page: Page; onNavigate: 
 
 function SearchBox({ compact = false, onSubmit }: { compact?: boolean; onSubmit: (q: Query) => void }) {
   const [seats, setSeats] = useState("1 place");
+  const { lang } = useS();
   const [date, setDate] = useState("");
   const [from, setFrom] = useState("Casablanca");
   const [to, setTo] = useState("Rabat");
@@ -145,7 +148,7 @@ function SearchBox({ compact = false, onSubmit }: { compact?: boolean; onSubmit:
     <label><span>Départ</span><div><Icon name="pin" size={18}/><select value={from} onChange={e => setFrom(e.target.value)}><CityOptions/></select></div></label>
     <button className="swap" type="button" onClick={swap} aria-label="Inverser départ et destination"><Icon name="swap" size={18}/></button>
     <label><span>Destination</span><div><Icon name="pin" size={18}/><select value={to} onChange={e => setTo(e.target.value)}><CityOptions/></select></div></label>
-    <label><span>Date</span><div><Icon name="calendar" size={18}/><input type="date" value={date} min={new Date().toISOString().slice(0, 10)} onChange={e => setDate(e.target.value)}/></div></label>
+    <label className="date-field"><span>Date</span><div><Icon name="calendar" size={18}/><CalendarPick lang={lang} value={date} min={todayISO(0)} onChange={setDate}/></div></label>
     <label className="passengers"><span>Passagers</span><div><Icon name="users" size={18}/><select value={seats} onChange={e => setSeats(e.target.value)}><option>1 place</option><option>2 places</option><option>3 places</option><option>4 places</option></select></div></label>
     <button className="search-button" type="submit"><Icon name="search" size={19}/><span>Rechercher</span></button>
   </form>;
