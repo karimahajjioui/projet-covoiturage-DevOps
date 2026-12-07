@@ -141,6 +141,8 @@ const EXTRA: [string, string, string][] = [
   ["Errachidia", "Errachidia", "الرشيدية"], ["Ouarzazate", "Ouarzazate", "ورزازات"], ["Zagora", "Zagora", "زاكورة"], ["Tinghir", "Tinghir", "تنغير"], ["Midelt", "Midelt", "ميدلت"], ["Merzouga", "Merzouga", "مرزوكة"],
   ["Guelmim", "Guelmim", "كلميم"], ["Sidi Ifni", "Sidi Ifni", "سيدي إفني"], ["Tan-Tan", "Tan-Tan", "طانطان"], ["Assa", "Assa", "أسا"], ["Laâyoune", "Laayoune", "العيون"], ["Boujdour", "Boujdour", "بوجدور"], ["Tarfaya", "Tarfaya", "طرفاية"], ["Es-Semara", "Es-Semara", "السمارة"], ["Dakhla", "Dakhla", "الداخلة"], ["Aousserd", "Aousserd", "أوسرد"],
   ["Heure", "Hour", "الساعة"], ["Minutes", "Minutes", "الدقائق"],
+  ["Retirer le filtre", "Remove filter", "إزالة التصفية"],
+  ["Maroc", "Morocco", "المغرب"],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};
