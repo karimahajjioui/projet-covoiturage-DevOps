@@ -22,6 +22,7 @@ const D: [string, string, string][] = [
   ["Votre communauté", "Your community", "مجتمعك"], ["Échangez avec vos conducteurs et passagers.", "Chat with your drivers and passengers.", "تواصل مع السائقين والركاب."], ["Le covoiturage qui rapproche le Maroc.", "Carpooling that brings Morocco closer.", "التنقل المشترك الذي يقرّب المغرب."],
   ["Votre prochain trajet commence ici", "Your next ride starts here", "رحلتك القادمة تبدأ هنا"], ["Aucun trajet trouvé", "No rides found", "لم يتم العثور على رحلات"], ["Carte des trajets", "Ride map", "خريطة الرحلات"], ["Ouvrir la carte", "Open the map", "افتح الخريطة"],
   ["Demandes de réservation", "Booking requests", "طلبات الحجز"],
+  ["Désolé, je ne peux pas accepter votre demande pour ce trajet.", "Sorry, I can't accept your request for this ride.", "عذرا، لا أستطيع قبول طلبك لهذه الرحلة."],
 ];
 
 const EXTRA: [string, string, string][] = [
