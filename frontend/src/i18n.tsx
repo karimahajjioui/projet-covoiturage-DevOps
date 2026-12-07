@@ -33,7 +33,7 @@ const EXTRA: [string, string, string][] = [
   ["Le Maroc à portée", "Morocco within reach", "المغرب في متناول"], ["de trajet.", "of a ride.", "رحلة واحدة."],
   ["Visualisez les départs disponibles autour de vous et explorez les itinéraires les plus actifs, de Tanger à Dakhla.", "See the rides available around you and explore the busiest routes, from Tangier to Dakhla.", "اطّلع على الرحلات المتاحة حولك واستكشف أكثر المسارات نشاطًا، من طنجة إلى الداخلة."],
   ["villes au départ", "departure cities", "مدن المغادرة"], ["départs disponibles", "rides available", "رحلات متاحة"], ["Départs disponibles", "Available rides", "الرحلات المتاحة"], ["Carte de démonstration", "Demo map", "خريطة توضيحية"],
-  ["Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.", "Simple, friendly and verified rides between all the cities of the Kingdom.", "رحلات بسيطة وإنسانية وموثوقة بين جميع مدن المملكة."],
+  ["Des trajets simples et vérifiés entre toutes les villes du Royaume.", "Simple, friendly and verified rides between all the cities of the Kingdom.", "رحلات بسيطة وموثوقة بين جميع مدن المملكة."],
   ["trajets disponibles maintenant", "rides available now", "رحلات متاحة الآن"], ["Partout au Royaume", "Across the Kingdom", "في كل أنحاء المملكة"], ["Du nord au sud,", "From north to south,", "من الشمال إلى الجنوب،"], ["on avance ensemble.", "we move forward together.", "نمضي معًا."],
   ["Retrouvez des départs quotidiens dans les 12 régions du Maroc. Une communauté locale, une portée nationale.", "Find daily departures in all 12 regions of Morocco. A local community with national reach.", "ستجد رحلات يومية في جهات المغرب الاثنتي عشرة. مجتمع محلي بامتداد وطني."],
   ["La confiance à chaque kilomètre", "Trust at every kilometre", "الثقة في كل كيلومتر"], ["Des outils simples pour que chaque trajet soit une bonne expérience.", "Simple tools to make every ride a good experience.", "أدوات بسيطة لتكون كل رحلة تجربة جيدة."],
@@ -57,7 +57,7 @@ const EXTRA: [string, string, string][] = [
   ["Membre rafiq.", "rafiq. member", "عضو في رفيق."], ["Membre depuis", "Member since", "عضو منذ"], ["Envoyer un message", "Send a message", "إرسال رسالة"],
   ["Téléphone (vérifié, non modifiable)", "Phone (verified, cannot be changed)", "الهاتف (موثق، غير قابل للتعديل)"], ["À propos de moi", "About me", "نبذة عني"], ["Photo de ma voiture", "Photo of my car", "صورة سيارتي"], ["Photo de la voiture", "Car photo", "صورة السيارة"],
   ["Changer ma photo", "Change my photo", "تغيير صورتي"], ["Retirer", "Remove", "إزالة"], ["Enregistrement…", "Saving…", "جارٍ الحفظ…"], ["Profil mis à jour ✓", "Profile updated ✓", "تم تحديث الملف ✓"],
-  ["Ville", "City", "المدينة"], ["Véhicule", "Vehicle", "المركبة"],
+  ["Ville", "City", "المدينة"], ["Véhicule", "Vehicle", "السيارة"],
   // ----- publier un trajet -----
   ["Lieu de départ", "Departure point", "مكان الانطلاق"], ["Lieu d’arrivée", "Arrival point", "مكان الوصول"], ["Heure de départ", "Departure time", "وقت المغادرة"], ["Prix par personne (MAD)", "Price per person (MAD)", "السعر للفرد (درهم)"], ["Places disponibles", "Seats available", "المقاعد المتاحة"],
   ["Gare, quartier…", "Station, neighbourhood…", "المحطة، الحي…"], ["Centre-ville…", "City centre…", "وسط المدينة…"], ["Publication…", "Publishing…", "جارٍ النشر…"], ["Créer un trajet", "Create a ride", "إنشاء رحلة"],
@@ -140,6 +140,7 @@ const EXTRA: [string, string, string][] = [
   ["Béni Mellal", "Beni Mellal", "بني ملال"], ["Khénifra", "Khenifra", "خنيفرة"], ["Khouribga", "Khouribga", "خريبكة"], ["Fquih Ben Salah", "Fquih Ben Salah", "الفقيه بن صالح"], ["Azilal", "Azilal", "أزيلال"], ["Oued Zem", "Oued Zem", "وادي زم"],
   ["Errachidia", "Errachidia", "الرشيدية"], ["Ouarzazate", "Ouarzazate", "ورزازات"], ["Zagora", "Zagora", "زاكورة"], ["Tinghir", "Tinghir", "تنغير"], ["Midelt", "Midelt", "ميدلت"], ["Merzouga", "Merzouga", "مرزوكة"],
   ["Guelmim", "Guelmim", "كلميم"], ["Sidi Ifni", "Sidi Ifni", "سيدي إفني"], ["Tan-Tan", "Tan-Tan", "طانطان"], ["Assa", "Assa", "أسا"], ["Laâyoune", "Laayoune", "العيون"], ["Boujdour", "Boujdour", "بوجدور"], ["Tarfaya", "Tarfaya", "طرفاية"], ["Es-Semara", "Es-Semara", "السمارة"], ["Dakhla", "Dakhla", "الداخلة"], ["Aousserd", "Aousserd", "أوسرد"],
+  ["Heure", "Hour", "الساعة"], ["Minutes", "Minutes", "الدقائق"],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};
@@ -183,7 +184,25 @@ function rule(t: string, lang: "en" | "ar"): string | null {
   if (m) { const c = (x: string) => T[x]?.[lang] ?? x; return en ? `${m[1]} for the ride ${c(m[2])} to ${c(m[3])}` : `${m[1]} للرحلة ${c(m[2])} ← ${c(m[3])}`; }
   m = /^Trajet n°(\d+)$/.exec(t);
   if (m) return en ? `Ride #${m[1]}` : `الرحلة رقم ${m[1]}`;
-  // dates françaises : « lun. 14 décembre », « 6 déc., 14:30 »
+    // notifications et messages automatiques (le serveur les écrit en français)
+  const city = (x: string) => T[x]?.[lang] ?? x;
+  const R = "( \\([^()]+ → [^()]+\\))?";
+  const route = (r?: string) => { const q = r && /^ \((.+) → (.+)\)$/.exec(r); return q ? ` (${city(q[1])} ${en ? "→" : "←"} ${city(q[2])})` : ""; };
+  const who = (x: string) => x === "Le conducteur" ? (en ? "The driver" : "السائق") : x === "Un passager" ? (en ? "A passenger" : "راكب") : x;
+  m = new RegExp(`^(.+) demande à réserver votre trajet${R}(?: — (\\d+) place\\(s\\)(, aller-retour)?)?$`).exec(t);
+  if (m) { const rt = m[4] ? (en ? ", round trip" : "، ذهاب وإياب") : ""; const sp = m[3] ? (en ? ` — ${m[3]} seat(s)${rt}` : ` — ${m[3]} مقعد${rt}`) : ""; return en ? `${m[1]} wants to book your ride${route(m[2])}${sp}` : `${m[1]} يطلب حجز رحلتك${route(m[2])}${sp}`; }
+  m = new RegExp(`^Votre demande est envoyée, le conducteur doit la confirmer${R}$`).exec(t);
+  if (m) return en ? `Your request has been sent, the driver must confirm it${route(m[1])}` : `تم إرسال طلبك، يجب على السائق تأكيده${route(m[1])}`;
+  m = new RegExp(`^(.+) a confirmé votre réservation${R}$`).exec(t);
+  if (m) return en ? `${who(m[1])} confirmed your booking${route(m[2])}` : `${who(m[1])} أكّد حجزك${route(m[2])}`;
+  m = new RegExp(`^Salam ! Votre réservation est confirmée${R}\\. À bientôt\\.$`).exec(t);
+  if (m) return en ? `Salam! Your booking is confirmed${route(m[1])}. See you soon.` : `سلام! تم تأكيد حجزك${route(m[1])}. إلى اللقاء.`;
+  m = new RegExp(`^(.+) a refusé votre demande${R}$`).exec(t);
+  if (m) return en ? `${who(m[1])} declined your request${route(m[2])}` : `${who(m[1])} رفض طلبك${route(m[2])}`;
+  m = new RegExp(`^(.+) a annulé sa réservation${R}$`).exec(t);
+  if (m) return en ? `${who(m[1])} cancelled their booking${route(m[2])}` : `${who(m[1])} ألغى حجزه${route(m[2])}`;
+  m = new RegExp(`^Le conducteur a annulé le trajet${R} : votre réservation est annulée$`).exec(t);
+  if (m) return en ? `The driver cancelled the ride${route(m[1])}: your booking is cancelled` : `ألغى السائق الرحلة${route(m[1])}: تم إلغاء حجزك`;// dates françaises : « lun. 14 décembre », « 6 déc., 14:30 »
   m = /^(?:([a-zé]{3})\.? )?(\d{1,2}) ([a-zéû]+)\.?,?( \d{1,2}:\d{2})?$/.exec(t);
   if (m) {
     const mi = M_LONG.indexOf(m[3]) >= 0 ? M_LONG.indexOf(m[3]) : M_SHORT.indexOf(m[3]);
