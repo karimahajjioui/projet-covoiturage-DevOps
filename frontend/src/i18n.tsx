@@ -24,11 +24,6 @@ const D: [string, string, string][] = [
   ["Demandes de réservation", "Booking requests", "طلبات الحجز"],
   ["Désolé, je ne peux pas accepter votre demande pour ce trajet.", "Sorry, I can't accept your request for this ride.", "عذرا، لا أستطيع قبول طلبك لهذه الرحلة."],
   ["Départ : tous", "From: all", "المغادرة: الكل"], ["Arrivée : toutes", "To: all", "الوجهة: الكل"], ["Effacer ×", "Clear ×", "مسح ×"], ["Aucun trajet ne correspond.", "No ride matches.", "لا توجد رحلة مطابقة."],
-  ["Je suis", "I am", "أنا"],
-  ["Passager", "Passenger", "راكب"],
-  ["Conducteur", "Driver", "سائق"],
-  ["Les deux", "Both", "الاثنان"],
-  ["Un conducteur ne peut pas redevenir passager.", "A driver cannot go back to being a passenger.", "لا يمكن للسائق أن يعود راكبا."],
 ];
 
 const EXTRA: [string, string, string][] = [
@@ -149,6 +144,7 @@ const EXTRA: [string, string, string][] = [
   ["Heure", "Hour", "الساعة"], ["Minutes", "Minutes", "الدقائق"],
   ["Retirer le filtre", "Remove filter", "إزالة التصفية"],
   ["Maroc", "Morocco", "المغرب"],
+  ["restantes", "left", "متبقية"],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};
@@ -158,7 +154,12 @@ const T: Record<string, { en: string; ar: string }> = {};
  *  Pluriels : pl(3, "place") → "3 places" ; pl(2, "départ disponible") → "2 départs disponibles"
  *  Le texte est écrit en un seul morceau pour pouvoir être traduit ensuite.
  * ------------------------------------------------------------------ */
-export const pl = (n: number, word: string) => `${n} ${n > 1 ? word.replace(/(\S+)/g, "$1s") : word}`;
+export const pl = (n: number, word: string) => {
+  const l = readLang(), u = UNITS[word];
+  if (u && l === "en") return `${n} ${n > 1 ? u[1] : u[0]}`;
+  if (u && l === "ar") return `${n} ${u[2]}`;
+  return `${n} ${n > 1 ? word.replace(/(\S+)/g, "$1s") : word}`;
+};
 
 const UNITS: Record<string, [string, string, string]> = { // singulier FR → [anglais sing., anglais plur., arabe]
   "place": ["seat", "seats", "مقعد"], "trajet": ["ride", "rides", "رحلة"], "passager": ["passenger", "passengers", "راكب"],
@@ -211,6 +212,8 @@ function rule(t: string, lang: "en" | "ar"): string | null {
   if (m) return en ? `${who(m[1])} cancelled their booking${route(m[2])}` : `${who(m[1])} ألغى حجزه${route(m[2])}`;
   m = new RegExp(`^Le conducteur a annulé le trajet${R} : votre réservation est annulée$`).exec(t);
   if (m) return en ? `The driver cancelled the ride${route(m[1])}: your booking is cancelled` : `ألغى السائق الرحلة${route(m[1])}: تم إلغاء حجزك`;// dates françaises : « lun. 14 décembre », « 6 déc., 14:30 »
+  m = /^(?:(.+), )?Maroc · Membre depuis (\d{4})$/.exec(t);
+  if (m) { const c = m[1] ? `${city(m[1])}${en ? ", " : "، "}` : ""; return en ? `${c}Morocco · Member since ${m[2]}` : `${c}المغرب · عضو منذ ${m[2]}`; }
   m = /^(?:([a-zé]{3})\.? )?(\d{1,2}) ([a-zéû]+)\.?,?( \d{1,2}:\d{2})?$/.exec(t);
   if (m) {
     const mi = M_LONG.indexOf(m[3]) >= 0 ? M_LONG.indexOf(m[3]) : M_SHORT.indexOf(m[3]);
