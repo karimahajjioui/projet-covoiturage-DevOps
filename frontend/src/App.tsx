@@ -1,6 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
-import { pl } from "./i18n";
+import { pl, tx } from "./i18n";
 import { Bookings, BookBox, LangMenu, MessagesPage, MyTrips, NotifMenu, Overlay, Provider, avatarOf, useCanDrive, useS, type Query, type Ride } from "./features";
 import { getUser, logout, type User } from "./api";
 import { DateSelect, todayISO } from "./DateSelect";
@@ -208,7 +208,7 @@ function MoroccoDemoMap({ onExplore }: { onExplore: () => void }) {
           <path d="M99 17 219 31l35 36-10 60 34 51-39 66-18 117-35 58-17 119-65 15-35-55 26-86-8-92 37-84-32-75 25-58-18-43 20-43Z" fill="currentColor"/>
           <path d="M116 55c37 57 87 102 113 178-32 55-57 110-65 176M88 167c48 22 88 34 146 12M89 315c41-2 75 14 109 49" fill="none" stroke="white" strokeOpacity=".72" strokeWidth="3" strokeDasharray="7 7"/>
         </svg>
-        {points.map(point => <button key={point.name} className={`city-point ${point.className}`} title={`${point.count} trajet(s) au départ de ${point.name}`} onClick={onExplore}><i/><span><strong>{point.name}</strong><small>{point.count} trajets</small></span></button>)}
+        {points.map(point => <button key={point.name} className={`city-point ${point.className}`} title={`${point.count} trajet(s) au départ de ${point.name}`} onClick={onExplore}><i/><span><strong>{point.name}</strong><small>{pl(point.count, "trajet")}</small></span></button>)}
       </div>
       <div className="map-legend"><span><i/>Départs disponibles</span><small>Carte de démonstration</small></div>
     </div>
@@ -303,25 +303,15 @@ function Explorer({ openRide }: { openRide: (id: number) => void }) {
 
 function Profile({ name }: { name: string }) {
   const { profile, setModal, mine, bookings } = useS();
-  const isDriver = profile.role !== "passenger";
   return <main className="app-page narrow profile-page">
     <section className="profile-hero">
       <img src={avatarOf(name, profile.photo)} alt={name}/>
-      <div><span><Icon name="shield" size={14}/> Profil vérifié</span><h1>{name}</h1><p>{profile.city}, Maroc · Membre depuis {profile.memberSince}</p></div>
+      <div><span><Icon name="shield" size={14}/> Profil vérifié</span><h1>{name}</h1><p>{`${profile.city ? profile.city + ", " : ""}Maroc · Membre depuis ${profile.memberSince}`}</p></div>
       <button onClick={() => setModal("profile")}>Modifier le profil</button>
-      <footer><strong><Icon name="star" size={15}/> Membre</strong>{isDriver && <strong><Icon name="car" size={16}/> {mine.length} trajet{mine.length > 1 ? "s" : ""}</strong>}<strong><Icon name="users" size={16}/> {pl(bookings.length, "réservation")}</strong></footer>
+      <footer><strong><Icon name="star" size={15}/> Membre</strong><strong><Icon name="car" size={16}/> {pl(mine.length, "trajet")}</strong><strong><Icon name="users" size={16}/> {pl(bookings.length, "réservation")}</strong></footer>
     </section>
     <div className="profile-grid">
-      <section><header><h2>À propos</h2><button onClick={() => setModal("profile")}>Modifier</button></header><p>{profile.bio}</p>{profile.job && <div
-className="info-grid"><div><span>Profession</span><strong>{profile.job}</strong></div></div>}
-{isDriver && (
-  <>
-    <hr/>
-    <h3>Mon véhicule</h3>
-    <div className="car-info">...</div>
-  </>
-)}
-</section>
+      <section><header><h2>À propos</h2><button onClick={() => setModal("profile")}>Modifier</button></header><p>{profile.bio}</p><div className="info-grid"><div><span>Langues</span><strong>Français · العربية · English</strong></div><div><span>Profession</span><strong>{profile.job}</strong></div></div><hr/><h3>Mon véhicule</h3><div className="car-info"><i>{profile.carPhoto ? <img src={profile.carPhoto} alt=""/> : <Icon name="car"/>}</i><div><strong>{profile.carName || "Aucun véhicule"}</strong><span>{profile.carName ? "Véhicule enregistré" : "Ajoutez-le via Modifier le profil"}</span></div></div></section>
       <aside><h2>Confiance & sécurité</h2>{([["Téléphone vérifié", profile.verified.phone], ["Adresse e-mail confirmée", profile.verified.email], ["Compte Google lié", profile.verified.google]] as [string, boolean][]).filter(x => x[1]).map(x => <div key={x[0]}><i><Icon name="check" size={15}/></i><span><strong>{x[0]}</strong><small>Vérifié</small></span></div>)}</aside>
     </div>
   </main>;
@@ -337,7 +327,7 @@ export function RideModal({ ride, close }: { ride: Ride; close: () => void }) {
         <div className="modal-title"><div><span>{ride.day}</span><h2>{ride.from} <Icon name="arrow" size={22}/> {ride.to}</h2></div><strong>{ride.price} <small>MAD / pers.</small></strong></div>
         <div className="modal-route"><div><span>Départ</span><strong>{ride.detailFrom} · {ride.time}</strong></div><Icon name="arrow"/><div><span>Arrivée</span><strong>{ride.detailTo} · {ride.arrival}</strong></div></div>
         <div className="modal-driver"><button type="button" className="driver-link" onClick={() => viewProfile(ride.driverId, ride.driver)}><img src={ride.avatar} alt=""/><div><strong>{ride.driver} <Icon name="shield" size={14}/></strong><span>Voir le profil</span></div></button><p>{ride.car}</p></div>
-        <div className="modal-meta"><span><Icon name="users" size={18}/>{ride.seats} places restantes</span><span><Icon name="shield" size={18}/>Profil vérifié</span></div>
+        <div className="modal-meta"><span><Icon name="users" size={18}/>{pl(ride.seats, "place")} restantes</span><span><Icon name="shield" size={18}/>Profil vérifié</span></div>
         <BookBox ride={ride}/>
       </div>
     </div>
