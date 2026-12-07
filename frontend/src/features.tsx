@@ -348,7 +348,7 @@ export function MessagesPage() {
     const t = setInterval(f, typeof EventSource !== "undefined" ? 15000 : 3000);
     return () => { on = false; clearInterval(t); window.removeEventListener("rafiq-message", f); };
   }, [active]);
-  useEffect(() => { if (active !== undefined) { if (convs.find(x => x.id === active)?.unread) readConv(active).catch(() => {}); } end.current?.scrollIntoView({ block: "end" }); }, [active, msgs.length, convs]); // eslint-disable-line
+  useEffect(() => { if (active !== undefined) { if (convs.find(x => x.id === active)?.unread) readConv(active).catch(() => {}); } chatRef.current?.scrollIntoView({ block: "end" }); }, [active, msgs.length, convs]); // eslint-disable-line
     const delConv = async () => {
     if (!c || !confirm(tx("Supprimer cette conversation pour les deux personnes ?"))) return;
     try { await api(`/notifications/conversations/${c.id}`, "DELETE"); setMsgs([]); setActive(convs.find(x => x.id !== c.id)?.id); refresh(); } catch { /* ignore */ }
@@ -378,7 +378,7 @@ export function MessagesPage() {
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">
         <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button><button type="button" className="conv-del" onClick={delConv}>Supprimer la conversation</button></header>
-        <div className="chat">{msgs.map(m => <div key={m.id} className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>{m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>{m.sender_id === user.id && <button type="button" className="bubble-x" aria-label="Supprimer le message" onClick={() => delMsg(m.id)}>×</button>}</div>)}<div ref={end}/></div>
+        <div className="chat">{msgs.map(m => <div key={m.id} className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>{m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>{m.sender_id === user.id && <button type="button" className="bubble-x" aria-label="Supprimer le message" onClick={() => delMsg(m.id)}>×</button>}</div>)}<div ref={chatRef}/></div>
         <form onSubmit={send}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>
       </section> : <section className="conversation"><div className="empty-state"><h2>Aucune conversation</h2><p>Une conversation s’ouvre dès qu’une demande de réservation est envoyée.</p></div></section>}
     </div>
