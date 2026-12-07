@@ -145,7 +145,18 @@ async function handleEvent(event) {
       push(event.user_id, 'message', { conv_id: c.rows[0].id });
     }
   } else if (event.type === 'booking.rejected') {
-    await notify(event.user_id, `${event.driver_name || 'Le conducteur'} a refusé votre demande${route}`);
+    } else if (event.type === 'booking.rejected') {
+await notify(event.user_id, `${event.driver_name || 'Le conducteur'} a refusé votre demande${route}`);
+if (event.driver_id) {
+const c = await pool.query(
+`INSERT INTO conversations (trip_id, a_id, a_name, b_id, b_name, route) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT ((LEAST(a_id, b_id)), (GREATEST(a_id, b_id))) DO UPDATE SET route = EXCLUDED.route RETURNING id`,
+[event.trip_id, event.driver_id, event.driver_name || 'Conducteur', event.user_id, event.user_name,
+route.slice(2, -1)]);
+await pool.query('INSERT INTO messages (conv_id, sender_id, text) VALUES ($1, $2, $3)', [c.rows[0].id,
+event.driver_id, "Désolé, je ne peux pas accepter votre demande pour ce trajet."]);
+push(event.user_id, 'message', { conv_id: c.rows[0].id });
+}
   } else if (event.type === 'booking.cancelled') {
     await notify(event.driver_id, `${event.user_name || 'Un passager'} a annulé sa réservation${route}`);
   } else if (event.type === 'trip.cancelled') {
