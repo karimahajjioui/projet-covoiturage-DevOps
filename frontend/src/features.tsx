@@ -1,9 +1,10 @@
 import { ChangeEvent, createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError, getToken, logout, setToken, type User } from "./api";
 import { CityOptions, Icon, RideCard, RideModal } from "./App";
-import { DateSelect, todayISO } from "./DateSelect";
+import { todayISO } from "./DateSelect";
 import { pl, translate, tx } from "./i18n";
 import { CalendarPick } from "./CalendarPick";
+import { TimePick } from "./TimePick";
 
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
@@ -16,6 +17,29 @@ export type Profile = { photo: string; carPhoto: string; carName: string; bio: s
 type Modal = null | "ride" | "profile" | { info: string } | { user: { id: number; name: string } };
 type PublicProfile = { id: number; name: string; city: string | null; job: string | null; bio: string | null; car_name: string | null; email_verified: boolean; phone_verified: boolean; google: boolean; created_at: string };
 
+// Notifications : enregistrées en français par le serveur, traduites à l'affichage (modèles de phrases)
+type NT = { re: RegExp; en: (m: RegExpExecArray) => string; ar: (m: RegExpExecArray) => string };
+const NOTIF_T: NT[] = [
+  { re: /^(.+) demande à réserver votre trajet(.*?)(?: — (\d+) place\(s\)(, aller-retour)?)?$/,
+    en: m => `${m[1]} wants to book your ride${m[2]}${m[3] ? ` — ${m[3]} seat(s)${m[4] ? ", round trip" : ""}` : ""}`,
+    ar: m => `${m[1]} يطلب حجز رحلتك${m[2]}${m[3] ? ` — ${m[3]} مقعد${m[4] ? "، ذهاب وإياب" : ""}` : ""}` },
+  { re: /^Votre demande est envoyée, le conducteur doit la confirmer(.*)$/,
+    en: m => `Your request was sent, the driver must confirm it${m[1]}`,
+    ar: m => `تم إرسال طلبك، يجب على السائق تأكيده${m[1]}` },
+  { re: /^(.+) a confirmé votre réservation(.*)$/,
+    en: m => `${m[1]} confirmed your booking${m[2]}`, ar: m => `${m[1]} أكد حجزك${m[2]}` },
+  { re: /^(.+) a refusé votre demande(.*)$/,
+    en: m => `${m[1]} declined your request${m[2]}`, ar: m => `${m[1]} رفض طلبك${m[2]}` },
+  { re: /^(.+) a annulé sa réservation(.*)$/,
+    en: m => `${m[1]} cancelled their booking${m[2]}`, ar: m => `${m[1]} ألغى حجزه${m[2]}` },
+  { re: /^Le conducteur a annulé le trajet(.*) : votre réservation est annulée$/,
+    en: m => `The driver cancelled the ride${m[1]}: your booking is cancelled`, ar: m => `ألغى السائق الرحلة${m[1]}: تم إلغاء حجزك` },
+];
+export function trNotif(text: string, lang: Lang): string {
+  if (lang === "fr") return text;
+  for (const n of NOTIF_T) { const m = n.re.exec(text); if (m) return n[lang](m); }
+  return text;
+}
 const svg = (s: string) => `data:image/svg+xml;utf8,${encodeURIComponent(s)}`;
 export const PERSON = svg('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#dcebe6"/><circle cx="60" cy="46" r="22" fill="#74d8b4"/><path d="M18 120c4-30 26-42 42-42s38 12 42 42z" fill="#74d8b4"/></svg>');
 export const CAR = svg('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173d5f"/><stop offset="1" stop-color="#74d8b4"/></linearGradient></defs><rect width="900" height="500" fill="url(#g)"/><g fill="#fff" fill-opacity=".9"><path d="M230 300l70-100h260l100 100z"/><rect x="150" y="290" width="600" height="100" rx="30"/></g><g fill="#102a43"><circle cx="290" cy="393" r="48"/><circle cx="620" cy="393" r="48"/></g></svg>');
@@ -137,11 +161,11 @@ const hhmm = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "nume
 export function useCanDrive() { return useS().profile.role !== "passenger"; }
 
 export function NotifMenu() {
-  const { notifs, readNotifs } = useS(); const { o, s, r } = useOpen(); const n = notifs.filter(x => !x.read).length;
+  const { notifs, readNotifs, lang } = useS(); const { o, s, r } = useOpen(); const n = notifs.filter(x => !x.read).length;
   return <div className="pop-wrap" ref={r}>
     <button className="notification" aria-label="Notifications" onClick={() => s(!o)}><Icon name="bell" size={20}/>{n > 0 && <span/>}</button>
     {o && <div className="pop"><div className="pop-head"><strong>Notifications</strong>{n > 0 && <button onClick={readNotifs}>Tout marquer comme lu</button>}</div>
-      {notifs.length === 0 ? <p className="pop-empty">Aucune notification</p> : notifs.map(x => <div key={x.id} className={x.read ? "pop-item" : "pop-item new"}><span>{x.text}</span><small>{hhmm(x.created_at)}</small></div>)}</div>}
+      {notifs.length === 0 ? <p className="pop-empty">Aucune notification</p> : notifs.map(x => <div key={x.id} className={x.read ? "pop-item" : "pop-item new"}><span>{trNotif(x.text, lang)}</span><small>{hhmm(x.created_at)}</small></div>)}</div>}
   </div>;
 }
 
@@ -184,8 +208,6 @@ function RideForm({ close }: { close: () => void }) {
   const [f, setF] = useState({ from: "Casablanca", to: "Rabat", detailFrom: "", detailTo: "", date: iso(1), time: "08:00", arrival: "10:00", price: 50, seats: 3, car: profile.carName, image: profile.carPhoto });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = (k: string, v: string | number) => setF(x => ({ ...x, [k]: v }));
-  const slots = timeSlots(f.date);
-  useEffect(() => { if (slots.length && !slots.includes(f.time)) setF(x => ({ ...x, time: slots[0] })); }, [f.date]); // eslint-disable-line
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr("");
     if (f.from === f.to) return setErr("Le départ et la destination doivent être différents.");
@@ -198,7 +220,8 @@ function RideForm({ close }: { close: () => void }) {
   return <Shell title="Proposer un trajet" close={close}><form className="fm-form" onSubmit={submit}>
     <div className="fm-row"><label><span>Départ</span><select value={f.from} onChange={e => set("from", e.target.value)}><CityOptions/></select></label><label><span>Destination</span><select value={f.to} onChange={e => set("to", e.target.value)}><CityOptions/></select></label></div>
     <div className="fm-row"><label><span>Lieu de départ</span><input value={f.detailFrom} onChange={e => set("detailFrom", e.target.value)} placeholder="Gare, quartier…"/></label><label><span>Lieu d’arrivée</span><input value={f.detailTo} onChange={e => set("detailTo", e.target.value)} placeholder="Centre-ville…"/></label></div>
-    <div className="fm-row three"><div className="fm-field"><span className="fm-lab">Date</span><CalendarPick lang={lang} clearable={false} value={f.date} min={todayISO(0)} onChange={v => set("date", v)}/></div><label><span>Heure de départ</span><select required value={f.time} onChange={e => set("time", e.target.value)}>{slots.map(s => <option key={s}>{s}</option>)}</select></label><label><span>Arrivée</span><input type="time" required value={f.arrival} onChange={e => set("arrival", e.target.value)}/></label></div>
+    <div className="fm-field"><span className="fm-lab">Date</span><CalendarPick lang={lang} clearable={false} value={f.date} min={todayISO(0)} onChange={v => set("date", v)}/></div>
+    <div className="fm-row"><div className="fm-field"><span className="fm-lab">Heure de départ</span><TimePick value={f.time} onChange={v => set("time", v)}/></div><div className="fm-field"><span className="fm-lab">Arrivée</span><TimePick value={f.arrival} onChange={v => set("arrival", v)}/></div></div>
     <div className="fm-row"><label><span>Prix par personne (MAD)</span><input type="number" min={5} max={2000} required value={f.price} onChange={e => set("price", e.target.value)}/></label><label><span>Places disponibles</span><select value={f.seats} onChange={e => set("seats", e.target.value)}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label></div>
     <label><span>Véhicule</span><input value={f.car} onChange={e => set("car", e.target.value)} placeholder="Renault Clio · Blanc"/></label>
     <PhotoPick value={f.image} onChange={v => set("image", v)} label="Photo de la voiture"/>
