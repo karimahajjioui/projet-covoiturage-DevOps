@@ -13,7 +13,7 @@ export type Query = { from: string; to: string; seats: string; date: string };
 export type Booking = { id: number; trip_id: number; status: "pending" | "confirmed" | "rejected" | "cancelled"; user_id: number; user_name: string | null; driver_id: number | null; adults: number; children: number; total_price: string | null; from_city: string | null; to_city: string | null; trip_date: string | null; depart_time: string | null; created_at: string };
 type Notif = { id: number; text: string; created_at: string; read: boolean };
 type Conv = { id: number; route: string; other_id: number; other_name: string; last_text: string | null; unread: number };
-type Msg = { id: number; sender_id: number; text: string; created_at: string };
+type Msg = { id: number; sender_id: number; text: string; created_at: string; deleted_all?: boolean };
 export type Profile = { photo: string; carPhoto: string; carName: string; bio: string; city: string; job: string; phone: string; email: string; memberSince: string; role: "passenger" | "driver" | "both"; verified: { email: boolean; phone: boolean; google: boolean } };
 type Modal = null | "ride" | "profile" | { info: string } | { user: { id: number; name: string } } | { booking: Booking };
 type PublicProfile = { id: number; name: string; city: string | null; job: string | null; bio: string | null; car_name: string | null; email_verified: boolean; phone_verified: boolean; google: boolean; created_at: string };
@@ -166,10 +166,13 @@ export function NotifMenu() {
   const { notifs, readNotifs, refresh } = useS(); const { o, s, r } = useOpen(); const n = notifs.filter(x => !x.read).length;
   const delNotif = async (id: number) => { try { await api(`/notifications/${id}`, "DELETE"); refresh(); } catch { /* ignore */ } };
   const clearAll = async () => { if (!confirm(tx("Tout effacer ?"))) return; try { await api("/notifications/all", "DELETE"); refresh(); } catch { /* ignore */ } };
+  const [menu, setMenu] = useState(false); const [selMode, setSelMode] = useState(false); const [picked, setPicked] = useState<number[]>([]);
+  const stopSel = () => { setSelMode(false); setPicked([]); };
+  const delPicked = async () => { if (!picked.length) return; try { await api("/notifications/batch-delete", "POST", { ids: picked }); refresh(); } catch { /* ignore */ } stopSel(); };
   return <div className="pop-wrap" ref={r}>
     <button className="notification" aria-label="Notifications" onClick={() => s(!o)}><Icon name="bell" size={20}/>{n > 0 && <span/>}</button>
-        {o && <div className="pop"><div className="pop-head"><strong>Notifications</strong>{n > 0 && <button onClick={readNotifs}>Tout marquer comme lu</button>}{notifs.length > 0 && <button onClick={clearAll}>Tout effacer</button>}</div>
-        {notifs.length === 0 ? <p className="pop-empty">Aucune notification</p> : notifs.map(x => <div key={x.id} className={x.read ? "pop-item" : "pop-item new"}><span>{x.text}</span><small>{hhmm(x.created_at)}</small><button type="button" className="pop-x" aria-label="Supprimer" onClick={() => delNotif(x.id)}>×</button></div>)}</div>}
+    {o && <div className="pop"><div className="pop-head"><strong>Notifications</strong>{selMode ? <><button onClick={delPicked} disabled={!picked.length}>{tx("Supprimer")} ({picked.length})</button><button onClick={stopSel}>Annuler</button></> : <div className="kebab"><button type="button" aria-label="Plus d'options" onClick={() => setMenu(!menu)}>⋮</button>{menu && <div className="kebab-menu">{n > 0 && <button onClick={() => { readNotifs(); setMenu(false); }}>Tout marquer comme lu</button>}{notifs.length > 0 && <button onClick={() => { setSelMode(true); setMenu(false); }}>Sélectionner</button>}{notifs.length > 0 && <button className="danger" onClick={() => { setMenu(false); clearAll(); }}>Tout effacer</button>}</div>}</div>}</div>
+    {notifs.length === 0 ? <p className="pop-empty">Aucune notification</p> : notifs.map(x => <div key={x.id} className={x.read ? "pop-item" : "pop-item new"} onClick={selMode ? () => setPicked(p => p.includes(x.id) ? p.filter(i => i !== x.id) : [...p, x.id]) : undefined}>{selMode && <input type="checkbox" checked={picked.includes(x.id)} readOnly/>}<span>{x.text}</span><small>{hhmm(x.created_at)}</small>{!selMode && <button type="button" className="pop-x" aria-label="Supprimer" onClick={() => delNotif(x.id)}>×</button>}</div>)}</div>}
   </div>;
 }
 
@@ -257,7 +260,7 @@ function ProfileForm({ close }: { close: () => void }) {
     <PhotoPick value={p.carPhoto} onChange={v => set("carPhoto", v)} label="Photo de ma voiture"/></>)}
     {err && <div className="auth-error">{err}</div>}
     <button className="auth-submit" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</button></form></Shell>;
-  
+
   }
 function ProfileView({ id, name, close }: { id: number; name: string; close: () => void }) {
   const { user, startChat } = useS(); const [p, setP] = useState<PublicProfile | null>(null); const [err, setErr] = useState("");
@@ -349,13 +352,27 @@ export function MessagesPage() {
     return () => { on = false; clearInterval(t); window.removeEventListener("rafiq-message", f); };
   }, [active]);
   useEffect(() => { if (active !== undefined) { if (convs.find(x => x.id === active)?.unread) readConv(active).catch(() => {}); } chatRef.current?.scrollIntoView({ block: "end" }); }, [active, msgs.length, convs]); // eslint-disable-line
-    const delConv = async () => {
+  const [sel, setSel] = useState<number | null>(null); const [ask, setAsk] = useState<Msg | null>(null); const [kebab, setKebab] = useState(false);
+  useEffect(() => { const h = () => { setSel(null); setKebab(false); }; document.addEventListener("click", h); return () => document.removeEventListener("click", h); }, []);
+  const delConv = async () => {
+    setKebab(false);
     if (!c || !confirm(tx("Supprimer cette conversation pour les deux personnes ?"))) return;
     try { await api(`/notifications/conversations/${c.id}`, "DELETE"); setMsgs([]); setActive(convs.find(x => x.id !== c.id)?.id); refresh(); } catch { /* ignore */ }
   };
-  const delMsg = async (id: number) => {
-    try { await api(`/notifications/conversations/${active}/messages/${id}`, "DELETE"); setMsgs(x => x.filter(y => y.id !== id)); refresh(); } catch { /* ignore */ }
+  const clearConv = async () => {
+    setKebab(false);
+    if (!c || !confirm(tx("Effacer tous les messages de cette discussion pour vous ?"))) return;
+    try { await api(`/notifications/conversations/${c.id}/clear`, "POST"); setMsgs([]); refresh(); } catch { /* ignore */ }
   };
+  const delMsg = async (id: number, mode: "me" | "all") => {
+    try {
+      await api(`/notifications/conversations/${active}/messages/${id}?for=${mode}`, "DELETE");
+      setMsgs(x => mode === "me" ? x.filter(y => y.id !== id) : x.map(y => y.id === id ? { ...y, text: "", deleted_all: true } : y));
+      refresh();
+    } catch { /* ignore */ }
+    setAsk(null); setSel(null);
+  };
+  const copyMsg = async (m: Msg) => { try { await navigator.clipboard.writeText(m.text); } catch { /* ignore */ } setSel(null); };
   const send = async (e: FormEvent) => {
     e.preventDefault(); const t = text.trim(); if (!t || active === undefined) return; setText("");
     const m = await api<Msg>(`/notifications/conversations/${active}/messages`, "POST", { text: t }); setMsgs(x => [...x, m]); refresh();
@@ -366,11 +383,12 @@ export function MessagesPage() {
       <aside><div className="message-search"><Icon name="search" size={16}/><input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher"/></div>
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">
-        <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button><button type="button" className="conv-del" onClick={delConv}>Supprimer la conversation</button></header>
-        <div className="chat">{msgs.map(m => <div key={m.id} className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>{m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>{m.sender_id === user.id && <button type="button" className="bubble-x" aria-label="Supprimer le message" onClick={() => delMsg(m.id)}>×</button>}</div>)}<div ref={chatRef}/></div>
+        <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button><div className="kebab"><button type="button" aria-label="Plus d'options" onClick={e => { e.stopPropagation(); setKebab(!kebab); }}>⋮</button>{kebab && <div className="kebab-menu" onClick={e => e.stopPropagation()}><button onClick={clearConv}>Effacer le contenu</button><button className="danger" onClick={delConv}>Supprimer la discussion</button></div>}</div></header>
+        <div className="chat">{msgs.map(m => <div key={m.id} className={(m.sender_id === user.id ? "bubble sent" : "bubble received") + (m.deleted_all ? " gone" : "")} onClick={e => { e.stopPropagation(); setSel(sel === m.id ? null : m.id); }}>{m.deleted_all ? <em>Ce message a été supprimé</em> : m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>{sel === m.id && <div className="msg-menu" onClick={e => e.stopPropagation()}>{!m.deleted_all && <button onClick={() => copyMsg(m)}>Copier</button>}<button className="danger" onClick={() => { setAsk(m); setSel(null); }}>Supprimer</button></div>}</div>)}<div ref={chatRef}/></div>
         <form onSubmit={send}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>
       </section> : <section className="conversation"><div className="empty-state"><h2>Aucune conversation</h2><p>Une conversation s’ouvre dès qu’une demande de réservation est envoyée.</p></div></section>}
     </div>
+    {ask && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAsk(null); }}><div className="del-modal"><h3>Supprimer le message ?</h3>{ask.sender_id === user.id && !ask.deleted_all && <button onClick={() => delMsg(ask.id, "all")}>Supprimer pour tout le monde</button>}<button onClick={() => delMsg(ask.id, "me")}>Supprimer pour moi</button><button className="cancel" onClick={() => setAsk(null)}>Annuler</button></div></div>}
   </main>;
 }
 
@@ -437,7 +455,7 @@ export function Bookings({ go }: { go: (p: "explorer") => void }) {
     const n = { ...seen }; bookings.filter(b => pick(b) === k).forEach(b => { n[b.id] = b.status; });
     try { localStorage.setItem(SEEN, JSON.stringify(n)); } catch { /* stockage indisponible */ }
     setSeen(n);
-  };  
+  };
   const list = bookings.filter(b => pick(b) === tab);
   const tabs: ["confirmed" | "pending" | "done" | "rejected", string][] = [["confirmed", "À venir"], ["pending", "En attente"], ["done", "Terminés"], ["rejected", "Refusées / annulées"]];
   return <main className="app-page narrow">

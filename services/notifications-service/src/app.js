@@ -55,8 +55,8 @@ app.post('/notifications/read', auth, async (req, res) => {
 // ---------- Messagerie conducteur / passager ----------
 app.get('/notifications/conversations', auth, async (req, res) => {
   const r = await pool.query(
-    `SELECT c.*, (SELECT text FROM messages m WHERE m.conv_id = c.id ORDER BY id DESC LIMIT 1) AS last_text,
-            (SELECT COUNT(*) FROM messages m WHERE m.conv_id = c.id AND m.sender_id <> $1 AND NOT m.read)::int AS unread
+      `SELECT c.*, (SELECT CASE WHEN m.deleted_all THEN 'Message supprimé' ELSE m.text END FROM messages m WHERE m.conv_id = c.id AND NOT ($1 = ANY(m.deleted_for)) ORDER BY id DESC LIMIT 1) AS last_text,
+            (SELECT COUNT(*) FROM messages m WHERE m.conv_id = c.id AND m.sender_id <> $1 AND NOT m.read AND NOT m.deleted_all AND NOT ($1 = ANY(m.deleted_for)))::int AS unread
      FROM conversations c WHERE c.a_id = $1 OR c.b_id = $1
      ORDER BY (SELECT MAX(id) FROM messages m WHERE m.conv_id = c.id) DESC NULLS LAST, c.id DESC`, [req.user.id]);
   res.json(r.rows.map((c) => {
@@ -83,7 +83,7 @@ async function member(req, res) {
 }
 app.get('/notifications/conversations/:id/messages', auth, async (req, res) => {
   if (!(await member(req, res))) return;
-  res.json((await pool.query('SELECT id, sender_id, text, created_at FROM messages WHERE conv_id = $1 ORDER BY id', [req.params.id])).rows);
+  res.json((await pool.query('SELECT id, sender_id, CASE WHEN deleted_all THEN \'\' ELSE text END AS text, deleted_all, created_at FROM messages WHERE conv_id = $1 AND NOT ($2 = ANY(deleted_for)) ORDER BY id', [req.params.id, req.user.id])).rows);
 });
 app.post('/notifications/conversations/:id/messages', auth, async (req, res) => {
   const conv = await member(req, res);
@@ -115,10 +115,29 @@ app.delete('/notifications/conversations/:id', auth, async (req, res) => {
   await pool.query('DELETE FROM conversations WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 });
-// Supprimer un de ses messages
+// Supprimer un message : ?for=me (pour moi) ou ?for=all (pour tout le monde, seulement le sien)
 app.delete('/notifications/conversations/:id/messages/:mid', auth, async (req, res) => {
+  const conv = await member(req, res);
+  if (!conv) return;
+  const mid = Number(req.params.mid) || 0;
+  if (req.query.for === 'all') {
+    await pool.query('UPDATE messages SET deleted_all = TRUE WHERE id = $1 AND conv_id = $2 AND sender_id = $3', [mid, req.params.id, req.user.id]);
+    push(conv.a_id === req.user.id ? conv.b_id : conv.a_id, 'message', { conv_id: conv.id }); // l'autre personne le voit tout de suite
+  } else {
+    await pool.query('UPDATE messages SET deleted_for = array_append(deleted_for, $3) WHERE id = $1 AND conv_id = $2 AND NOT ($3 = ANY(deleted_for))', [mid, req.params.id, req.user.id]);
+  }
+  res.json({ ok: true });
+});
+// Effacer le contenu d'une discussion, pour moi seulement
+app.post('/notifications/conversations/:id/clear', auth, async (req, res) => {
   if (!(await member(req, res))) return;
-  await pool.query('DELETE FROM messages WHERE id = $1 AND conv_id = $2 AND sender_id = $3', [Number(req.params.mid) || 0, req.params.id, req.user.id]);
+  await pool.query('UPDATE messages SET deleted_for = array_append(deleted_for, $2) WHERE conv_id = $1 AND NOT ($2 = ANY(deleted_for))', [req.params.id, req.user.id]);
+  res.json({ ok: true });
+});
+// Supprimer plusieurs notifications d'un coup (mode « Sélectionner »)
+app.post('/notifications/batch-delete', auth, async (req, res) => {
+  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : [];
+  await pool.query('DELETE FROM notifications WHERE user_id = $1 AND id = ANY($2::int[])', [req.user.id, ids]);
   res.json({ ok: true });
 });
 
@@ -232,7 +251,8 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS messages (
     id SERIAL PRIMARY KEY, conv_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
     sender_id INTEGER NOT NULL, text TEXT NOT NULL, read BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP DEFAULT NOW())`);
-  // Une seule conversation par paire de personnes (quel que soit le trajet) : on fusionne les doublons existants...
+  await pool.query('ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_for INTEGER[] NOT NULL DEFAULT \'{}\', ADD COLUMN IF NOT EXISTS deleted_all BOOLEAN NOT NULL DEFAULT FALSE');
+    // Une seule conversation par paire de personnes (quel que soit le trajet) : on fusionne les doublons existants...
   await pool.query(`UPDATE messages m SET conv_id = k.keep_id FROM (
     SELECT c.id AS dup_id, (SELECT MIN(x.id) FROM conversations x
       WHERE LEAST(x.a_id, x.b_id) = LEAST(c.a_id, c.b_id) AND GREATEST(x.a_id, x.b_id) = GREATEST(c.a_id, c.b_id)) AS keep_id

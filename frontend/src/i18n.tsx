@@ -149,10 +149,12 @@ const EXTRA: [string, string, string][] = [
   ["Annulée", "Cancelled", "ملغاة"], ["Annulées", "Cancelled", "الملغاة"], ["Confirmées", "Confirmed", "المؤكدة"], ["Refusées / annulées", "Declined / cancelled", "المرفوضة / الملغاة"],
   ["Passagers du trajet", "Passengers on this ride", "ركاب الرحلة"], ["Aucun passager pour le moment.", "No passengers yet.", "لا يوجد ركاب حاليًا."],
   ["restantes", "left", "متبقية"],
-    ["Tout effacer", "Clear all", "مسح الكل"], ["Tout effacer ?", "Clear all?", "مسح الكل؟"],
-  ["Supprimer la conversation", "Delete conversation", "حذف المحادثة"],
-  ["Supprimer cette conversation pour les deux personnes ?", "Delete this conversation for both people?", "حذف هذه المحادثة للطرفين؟"],
-  ["Supprimer le message", "Delete message", "حذف الرسالة"],
+  ["Copier", "Copy", "نسخ"], ["Supprimer", "Delete", "حذف"], ["Annuler", "Cancel", "إلغاء"], ["Sélectionner", "Select", "تحديد"],
+  ["Supprimer pour moi", "Delete for me", "حذف عندي"], ["Supprimer pour tout le monde", "Delete for everyone", "حذف للجميع"],
+  ["Supprimer le message ?", "Delete message?", "حذف الرسالة؟"], ["Effacer le contenu", "Clear chat", "مسح المحتوى"],
+  ["Supprimer la discussion", "Delete chat", "حذف المحادثة"], ["Ce message a été supprimé", "This message was deleted", "تم حذف هذه الرسالة"],
+  ["Message supprimé", "Message deleted", "رسالة محذوفة"],
+  ["Effacer tous les messages de cette discussion pour vous ?", "Clear all messages in this chat for you?", "مسح جميع رسائل هذه المحادثة عندك؟"],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};
