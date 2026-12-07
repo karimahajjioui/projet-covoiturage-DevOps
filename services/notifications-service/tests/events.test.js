@@ -79,3 +79,9 @@ test('discussion directe : crée la conversation, puis la réutilise (pas de dou
   const b = await request(app).post('/notifications/conversations').set('Authorization', `Bearer ${token()}`).send({ user_id: 2, name: 'Sara' });
   expect(b.statusCode).toBe(200); expect(b.body.id).toBe(7);
 });
+test('booking.rejected avec driver_id : message dans la conversation', async () => {
+await handleEvent({ type: 'booking.rejected', trip_id: 9, user_id: 2, user_name: 'Sara', driver_id: 1,
+driver_name: 'Yassine', from_city: 'Fès', to_city: 'Rabat' });
+expect(inserts(/INSERT INTO conversations/)).toHaveLength(1);
+expect(inserts(/INSERT INTO messages/)).toHaveLength(1);
+});
