@@ -10,12 +10,12 @@ import React from 'react';
 export type Lang = "fr" | "en" | "ar";
 export type Ride = { id: number; driverId: number; from: string; to: string; detailFrom: string; detailTo: string; date: string; day: string; time: string; arrival: string; price: number; seats: number; driver: string; avatar: string; image: string; car: string; mine: boolean };
 export type Query = { from: string; to: string; seats: string; date: string };
-export type Booking = { id: number; trip_id: number; status: "pending" | "confirmed" | "rejected"; user_id: number; user_name: string | null; driver_id: number | null; adults: number; children: number; total_price: string | null; from_city: string | null; to_city: string | null; trip_date: string | null; depart_time: string | null; created_at: string };
+export type Booking = { id: number; trip_id: number; status: "pending" | "confirmed" | "rejected" | "cancelled"; user_id: number; user_name: string | null; driver_id: number | null; adults: number; children: number; total_price: string | null; from_city: string | null; to_city: string | null; trip_date: string | null; depart_time: string | null; created_at: string };
 type Notif = { id: number; text: string; created_at: string; read: boolean };
 type Conv = { id: number; route: string; other_id: number; other_name: string; last_text: string | null; unread: number };
 type Msg = { id: number; sender_id: number; text: string; created_at: string };
 export type Profile = { photo: string; carPhoto: string; carName: string; bio: string; city: string; job: string; phone: string; email: string; memberSince: string; role: "passenger" | "driver" | "both"; verified: { email: boolean; phone: boolean; google: boolean } };
-type Modal = null | "ride" | "profile" | { info: string } | { user: { id: number; name: string } };
+type Modal = null | "ride" | "profile" | { info: string } | { user: { id: number; name: string } } | { booking: Booking };
 type PublicProfile = { id: number; name: string; city: string | null; job: string | null; bio: string | null; car_name: string | null; email_verified: boolean; phone_verified: boolean; google: boolean; created_at: string };
 
 // Notifications : enregistrées en français par le serveur, traduites à l'affichage (modèles de phrases)
@@ -271,6 +271,46 @@ function ProfileView({ id, name, close }: { id: number; name: string; close: () 
   </Shell>;
 }
 
+// Un trajet est « parti » dès que sa date ET son heure de départ sont passées
+const departed = (b: Booking) => !!b.trip_date && !!b.depart_time && new Date(`${b.trip_date}T${b.depart_time}:00`).getTime() < Date.now();
+
+function BookingDetail({ b, close }: { b: Booking; close: () => void }) {
+  const { user, bookings, startChat, cancelBooking, lang } = useS();
+  const live = bookings.find(x => x.id === b.id) || b;
+  const [t, setT] = useState<TripDTO | null>(null);
+  const [d, setD] = useState<PublicProfile | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<TripDTO>(`/trips/${b.trip_id}`).then(setT).catch(() => setErr("Trajet introuvable : il a peut-être été supprimé par le conducteur.")); }, [b.trip_id]);
+  const driverId = b.driver_id ?? t?.driver_id ?? null;
+  useEffect(() => { if (driverId !== null) api<PublicProfile>(`/users/profile/${driverId}`).then(setD).catch(() => {}); }, [driverId]);
+  const driverName = d?.name || t?.driver_name || "Conducteur";
+  const date = t?.date || live.trip_date;
+  const done = departed(live), over = live.status === "rejected" || live.status === "cancelled";
+  const badges = d ? ([["Téléphone vérifié", d.phone_verified], ["E-mail vérifié", d.email_verified], ["Compte Google lié", d.google]] as [string, boolean][]).filter(x => x[1]) : [];
+  const from = t?.from_city || live.from_city || "", to = t?.to_city || live.to_city || "";
+  return <Shell title="Détails de la réservation" close={close}>
+    {err && <div className="auth-error">{err}</div>}
+    <div className="bd-top"><div><span className={`bd-status ${live.status}`}>{statusFr[live.status]}</span><h3>{from} → {to}</h3><p>{date ? new Date(date + "T12:00:00").toLocaleDateString(lang === "fr" ? "fr-FR" : lang === "en" ? "en-GB" : "ar-MA-u-nu-latn", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "—"}</p></div><strong>{live.total_price ?? "—"} MAD</strong></div>
+    <div className="bd-grid">
+      <div><span>Départ</span><strong>{t?.detail_from || from} · {t?.depart_time || live.depart_time || "—"}</strong></div>
+      <div><span>Arrivée</span><strong>{t?.detail_to || to} · {t?.arrival_time || "—"}</strong></div>
+      <div><span>Passagers</span><strong>{people(live)}</strong></div>
+      <div><span>Prix par personne</span><strong>{t ? `${Number(t.price)} MAD` : "—"}</strong></div>
+      <div><span>Véhicule</span><strong>{t?.car_name || d?.car_name || "Véhicule non précisé"}</strong></div>
+      <div><span>Réservation n°</span><strong>{live.id}</strong></div>
+    </div>
+    <h4 className="bd-h">Conducteur</h4>
+    <div className="pv-head">{driverId !== null && <img src={photoUrl(driverId)} alt=""/>}<div><strong>{driverName}</strong><span>{[d?.job, d?.city].filter(Boolean).join(" · ") || "Membre rafiq."}</span>{d && <small>Membre depuis {String(d.created_at).slice(0, 4)}</small>}</div></div>
+    {badges.length > 0 && <div className="pv-badges">{badges.map(x => <span key={x[0]}><Icon name="check" size={13}/> {x[0]}</span>)}</div>}
+    {d?.bio && <p className="fm-p">{d.bio}</p>}
+    <div className="bd-actions">
+      {driverId !== null && driverId !== user.id && <button type="button" className="auth-submit" onClick={() => startChat(driverId, driverName)}>Envoyer un message</button>}
+      {(!done || over) && <button type="button" className="bd-cancel" disabled={busy} onClick={async () => { if (!over && !confirm(tx("Annuler cette réservation ?"))) return; setBusy(true); try { await cancelBooking(b.id); close(); } catch { setBusy(false); } }}>{over ? "Supprimer" : "Annuler la réservation"}</button>}
+    </div>
+  </Shell>;
+}
+
 const INFO: Record<string, string[]> = {
   "À propos": ["rafiq. est une plateforme de covoiturage pensée pour tous les citoyens, dans les 12 régions du Maroc.", "Notre mission : rendre les déplacements plus simples, moins chers et plus humains."],
   "Sécurité": ["Chaque profil peut être vérifié : e-mail et téléphone sont confirmés par code à l’inscription.", "Échangez uniquement via la messagerie rafiq.", "En cas de problème, utilisez la rubrique Aide."],
@@ -286,6 +326,7 @@ export function Overlay({ selected, close }: { selected: number | null; close: (
     {modal === "ride" && canDrive && <RideForm close={() => setModal(null)}/>}
     {modal === "profile" && <ProfileForm close={() => setModal(null)}/>}
     {modal && typeof modal === "object" && "user" in modal && <ProfileView id={modal.user.id} name={modal.user.name} close={() => setModal(null)}/>}
+    {modal && typeof modal === "object" && "booking" in modal && <BookingDetail b={modal.booking} close={() => setModal(null)}/>}
     {modal && typeof modal === "object" && "info" in modal && <Shell title={modal.info} close={() => setModal(null)}>{INFO[modal.info]?.map(p => <p key={p} className="fm-p">{p}</p>)}</Shell>}
   </>;
 }
@@ -381,7 +422,7 @@ const people = (b: Booking) => pl(b.adults + b.children, "passager");
 export function BookBox({ ride }: { ride: Ride }) {
   const { bookings, book } = useS();
   const [n, setN] = useState(1); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const mine = bookings.find(b => b.trip_id === ride.id && b.status !== "rejected");
+  const mine = bookings.find(b => b.trip_id === ride.id && b.status !== "rejected" && b.status !== "cancelled");
   const max = Math.min(4, ride.seats);
   if (ride.mine) return <small className="modal-note">C’est votre trajet : vous ne pouvez pas le réserver.</small>;
   if (mine) return <button className="booking-button success" disabled><Icon name="check"/> {mine.status === "pending" ? "Demande envoyée — en attente du conducteur" : "Réservation confirmée"}</button>;
@@ -394,28 +435,57 @@ export function BookBox({ ride }: { ride: Ride }) {
   </>;
 }
 
-const statusFr: Record<string, string> = { pending: "En attente", confirmed: "Confirmée", rejected: "Refusée" };
+const statusFr: Record<string, string> = { pending: "En attente", confirmed: "Confirmée", rejected: "Refusée", cancelled: "Annulée" };
 export function MyTrips({ openRide }: { openRide: (id: number) => void }) {
-  const { mine, delRide, setModal, requests, decide, viewProfile } = useS();
+  const { mine, delRide, setModal, requests, decide, lang, viewProfile } = useS();
+  const [open, setOpen] = useState<number | null>(null);
+  const pending = requests.filter(b => b.status === "pending");
+  const [qf, setQf] = useState(""); const [qt, setQt] = useState(""); const [qd, setQd] = useState("");
+  const shown = mine.filter(r => (!qf || r.from === qf) && (!qt || r.to === qt) && (!qd || r.date === qd));
+  const clear = () => { setQf(""); setQt(""); setQd(""); };
   return <main className="app-page narrow">
     <section className="page-head"><div><span className="eyebrow">Espace conducteur</span><h1>Mes trajets</h1><p>Publiez, gérez et retrouvez tous vos départs.</p></div><button className="button button-dark" onClick={() => setModal("ride")}><Icon name="plus" size={17}/> Proposer un trajet</button></section>
-    {requests.length > 0 && <section className="req-box"><h3>Réservations reçues</h3>{requests.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><button type="button" className="name-link" onClick={() => viewProfile(b.user_id, b.user_name || "Passager")}><strong>{b.user_name || "Passager"}</strong></button><span>{b.from_city} → {b.to_city} · {people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>
+    {pending.length > 0 && <section className="req-box"><h3>Réservations reçues <span className="count">({pending.length})</span></h3>{pending.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><button type="button" className="name-link" onClick={() => viewProfile(b.user_id, b.user_name || "Passager")}><strong>{b.user_name || "Passager"}</strong></button><span>{b.from_city} → {b.to_city} · {people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>
       {b.status === "pending" ? <div className="bk-btns"><button className="ok" onClick={() => decide(b.id, true).catch(() => {})}>Confirmer</button><button onClick={() => decide(b.id, false).catch(() => {})}>Refuser</button></div> : <span/>}</div>)}</section>}
+      {mine.length > 0 && <div className="mine-search">
+      <select value={qf} onChange={e => setQf(e.target.value)}><option value="">Départ : tous</option><CityOptions/></select>
+      <select value={qt} onChange={e => setQt(e.target.value)}><option value="">Arrivée : toutes</option><CityOptions/></select>
+      <div className="mine-date"><CalendarPick lang={lang} value={qd} min={todayISO(-365)} onChange={setQd}/></div>
+      {(qf || qt || qd) && <button onClick={clear}>Effacer ×</button>}
+    </div>}
     {mine.length === 0 ? <div className="empty-state"><i><Icon name="car" size={28}/></i><h2>Votre prochain trajet commence ici</h2><p>Partagez votre route avec des passagers qui vont dans la même direction.</p><button className="button button-dark" onClick={() => setModal("ride")}>Créer un trajet <Icon name="arrow" size={17}/></button></div>
-      : <div className="ride-grid">{mine.map(r => <div key={r.id} className="mine"><RideCard ride={r} onOpen={() => openRide(r.id)}/><button className="mine-del" onClick={() => { if (confirm(tx("Supprimer ce trajet ? Les réservations seront annulées et les passagers prévenus."))) delRide(r.id).catch(() => {}); }}>Supprimer</button></div>)}</div>}
+      : <div className="ride-grid">{shown.map(r => <div key={r.id} className="mine"><RideCard ride={r} onOpen={() => openRide(r.id)}/><button className="mine-pax" onClick={() => setOpen(r.id)}>Passagers</button><button className="mine-del" onClick={() => { if (confirm(tx("Supprimer ce trajet ? Les réservations seront annulées et les passagers prévenus."))) delRide(r.id).catch(() => {}); }}>Supprimer</button></div>)}</div>}
+    {mine.length > 0 && shown.length === 0 && <p className="pop-empty">{tx("Aucun trajet ne correspond.")}</p>}
+    {open !== null && <Shell title="Passagers du trajet" close={() => setOpen(null)}>
+      {(["confirmed", "rejected", "cancelled"] as const).map(st => {
+        const l = requests.filter(b => b.trip_id === open && b.status === st);
+        return l.length ? <div key={st}><h4 className="bd-h">{statusFr[st]}s</h4>{l.map(b => <p key={b.id} className="fm-p">{b.user_name || "Passager"} · {people(b)}</p>)}</div> : null;
+      })}
+      {requests.filter(b => b.trip_id === open && b.status !== "pending").length === 0 && <p className="fm-p">Aucun passager pour le moment.</p>}
+    </Shell>}
   </main>;
 }
 
 export function Bookings({ go }: { go: (p: "explorer") => void }) {
-  const { bookings, cancelBooking } = useS(); const [tab, setTab] = useState<"confirmed" | "pending" | "done" | "rejected">("confirmed");
-  const today = new Date().toISOString().slice(0, 10);
-  const pick = (b: Booking) => b.status === "rejected" ? "rejected" : b.status === "pending" ? "pending" : (b.trip_date && b.trip_date < today ? "done" : "confirmed");
+  const { bookings, cancelBooking, setModal, user } = useS(); const [tab, setTab] = useState<"confirmed" | "pending" | "done" | "rejected">("confirmed");
+  const pick = (b: Booking) => b.status === "rejected" || b.status === "cancelled" ? "rejected" : departed(b) ? "done" : b.status === "pending" ? "pending" : "confirmed";
+  // Point de notification sur les onglets : retenu dans le navigateur, par utilisateur
+  const SEEN = `rafiq_seen_${user.id}`;
+  const readSeen = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(SEEN) || "{}"); } catch { return {}; } };
+  const [seen, setSeen] = useState<Record<string, string>>(readSeen);
+  const dot = (k: string) => bookings.some(b => pick(b) === k && (k === "pending" ? true : b.status !== "pending" && seen[b.id] !== b.status));
+  const openTab = (k: "confirmed" | "pending" | "done" | "rejected") => {
+    setTab(k);
+    const n = { ...seen }; bookings.filter(b => pick(b) === k).forEach(b => { n[b.id] = b.status; });
+    try { localStorage.setItem(SEEN, JSON.stringify(n)); } catch { /* stockage indisponible */ }
+    setSeen(n);
+  };  
   const list = bookings.filter(b => pick(b) === tab);
-  const tabs: ["confirmed" | "pending" | "done" | "rejected", string][] = [["confirmed", "À venir"], ["pending", "En attente"], ["done", "Terminés"], ["rejected", "Refusées"]];
+  const tabs: ["confirmed" | "pending" | "done" | "rejected", string][] = [["confirmed", "À venir"], ["pending", "En attente"], ["done", "Terminés"], ["rejected", "Refusées / annulées"]];
   return <main className="app-page narrow">
     <section className="page-head"><div><span className="eyebrow">Vos voyages</span><h1>Mes réservations</h1><p>Suivez vos demandes et vos prochains départs.</p></div></section>
-    <div className="tabs">{tabs.map(([k, l]) => <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{l}{k === "pending" && bookings.some(b => b.status === "pending") ? " •" : ""}</button>)}</div>
+    <div className="tabs">{tabs.map(([k, l]) => <button key={k} className={tab === k ? "active" : ""} onClick={() => openTab(k)}>{l}{dot(k) && <span className="tab-dot"/>}</button>)}</div>
     {list.length === 0 ? <div className="empty-state"><i><Icon name="calendar" size={28}/></i><h2>Aucune réservation pour le moment</h2><p>Trouvez un trajet et envoyez votre demande en quelques secondes.</p><button className="button button-dark" onClick={() => go("explorer")}>Explorer les trajets <Icon name="arrow" size={17}/></button></div>
-      : list.map(b => <div key={b.id} className="bk"><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><strong>{b.from_city ? `${b.from_city} → ${b.to_city}` : `Trajet n°${b.trip_id}`}</strong><span>{people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>{(tab === "pending" || tab === "confirmed" || tab === "rejected") ? <button onClick={() => { if (tab === "rejected" || confirm(tx("Annuler cette réservation ?"))) cancelBooking(b.id).catch(() => {}); }}>{tab === "rejected" ? "Supprimer" : "Annuler"}</button> : <span/>}</div>)}
+      : list.map(b => <div key={b.id} className="bk click" role="button" tabIndex={0} onClick={() => setModal({ booking: b })} onKeyDown={e => { if (e.key === "Enter") setModal({ booking: b }); }}><div className="bk-d"><b>{dayLabelShort(b.trip_date)}</b><span>{b.depart_time || ""}</span></div><div><strong>{b.from_city ? `${b.from_city} → ${b.to_city}` : `Trajet n°${b.trip_id}`}</strong><span>{people(b)} · {statusFr[b.status]}</span></div><b>{b.total_price ?? "—"} MAD</b>{(tab === "pending" || tab === "confirmed" || tab === "rejected") ? <button onClick={e => { e.stopPropagation(); if (tab === "rejected" || confirm(tx("Annuler cette réservation ?"))) cancelBooking(b.id).catch(() => {}); }}>{tab === "rejected" ? "Supprimer" : "Annuler"}</button> : <span/>}</div>)}
   </main>;
 }
