@@ -360,20 +360,9 @@ export function MessagesPage() {
     e.preventDefault(); const t = text.trim(); if (!t || active === undefined) return; setText("");
     const m = await api<Msg>(`/notifications/conversations/${active}/messages`, "POST", { text: t }); setMsgs(x => [...x, m]); refresh();
   };
-  return <main 
-  className="app-page narrow" 
-  style={{ 
-    height: 'calc(100vh - 76px)', 
-    display: 'flex', 
-    flexDirection: 'column',
-    overflow: 'hidden',
-    paddingTop: '20px',
-    paddingBottom: '20px',
-    margin: '0 auto'
-  }}
->
+  return <main className="app-page narrow messages-page">
     <section className="page-head"><div><span className="eyebrow">Votre communauté</span><h1>Messages</h1><p>Échangez avec vos conducteurs et passagers.</p></div></section>
-    <div className="messages-panel" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex' }}>
+    <div className="messages-panel" >
       <aside><div className="message-search"><Icon name="search" size={16}/><input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher"/></div>
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">

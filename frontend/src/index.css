@@ -177,12 +177,13 @@ footer > div { display: flex; gap: 22px; }
 
 .app-page { 
   width: min(1240px, calc(100% - 64px)); 
-  height: calc(100vh - 76px); 
+  /* On remet une hauteur minimale au lieu d'une hauteur fixe */
+  min-height: calc(100vh - 76px); 
   margin: auto; 
-  padding: 30px 0 20px; 
+  padding: 30px 0 60px; /* Un peu plus d'espace en bas */
   display: flex;
   flex-direction: column;
-  overflow: hidden; 
+
 }
 .page-head { 
   display: flex; 
@@ -557,3 +558,146 @@ footer > div { display: flex; gap: 22px; }
 .conv-del { margin-inline-start: auto; background: none; color: var(--coral); font-weight: 800; font-size: 13px; }
 .bubble-x { margin-inline-start: 8px; background: none; color: inherit; opacity: .6; font-size: 14px; }
 .bubble-x:hover { opacity: 1; }
+/* =========================================
+   PAGE MESSAGES : FIXE AVEC SCROLL INTERNE
+   ========================================= */
+
+/* 1. Le conteneur de la page entière */
+.app-page.narrow { 
+  width: min(1080px, calc(100% - 64px)); 
+  /* On ne met PLUS de hauteur fixe ici */
+}
+
+/* NOUVELLE CLASSE UNIQUEMENT POUR LA MESSAGERIE */
+.messages-page { 
+  height: calc(100vh - 76px) !important; 
+  overflow: hidden !important; 
+  display: flex;
+  flex-direction: column;
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+/* 2. Le bloc du titre (VOTRE COMMUNAUTÉ / Messages) */
+
+/* 3. Le panneau principal (Contacts + Conversation) */
+.messages-panel {
+  display: flex !important;
+  flex: 1 !important; /* PREND TOUT L'ESPACE RESTANT ! */
+  min-height: 0 !important; /* Obligatoire pour que le scroll interne fonctionne */
+  width: 100%;
+  overflow: hidden !important; 
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+}
+
+/* --- COLONNE DE GAUCHE (CONTACTS) --- */
+
+.messages-panel > aside {
+  width: 320px !important;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #e5e7eb;
+  overflow-y: auto !important; /* Scroll sur les contacts */
+  flex-shrink: 0;
+  padding: 0 !important;
+}
+
+.message-search {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10;
+  background: #fff;
+  padding: 15px;
+  margin: 0 !important;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.messages-panel > aside button {
+  display: flex;
+  align-items: center;
+  padding: 15px !important;
+  border: none;
+  border-bottom: 1px solid #f3f4f6;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.messages-panel > aside button.active {
+  background: #f0fdf4 !important; 
+}
+
+/* --- COLONNE DE DROITE (CONVERSATION) --- */
+
+.messages-panel > .conversation {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  min-width: 0;
+  overflow: hidden !important;
+}
+
+.conversation > header {
+  flex-shrink: 0 !important;
+  padding: 15px !important;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+/* LA ZONE DES MESSAGES (C'est ici que le scroll se fait) */
+.conversation .chat {
+  flex: 1 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important; 
+  padding: 20px 20px 40px 20px !important; 
+  display: flex;
+  flex-direction: column;
+  gap: 12px; /* Un peu plus d'espace entre les messages */
+  background: #fbfcfb;
+}
+
+/* LE FORMULAIRE EN BAS */
+.conversation > form {
+  flex-shrink: 0 !important;
+  padding: 15px !important;
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  gap: 10px;
+  position: static !important;
+}
+
+/* --- SÉPARATEURS DE DATE (STYLE WHATSAPP) --- */
+.date-separator {
+  display: flex;
+  justify-content: center;
+  margin: 15px 0 10px 0;
+}
+
+.date-separator span {
+  background: #e1f3fb;
+  color: #5c7a8a;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  text-transform: capitalize; 
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+/* Barres de défilement personnalisées */
+.conversation .chat::-webkit-scrollbar,
+.messages-panel > aside::-webkit-scrollbar {
+  width: 6px !important;
+}
+.conversation .chat::-webkit-scrollbar-thumb,
+.messages-panel > aside::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
