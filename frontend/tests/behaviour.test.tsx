@@ -88,7 +88,7 @@ describe("chaque fonctionnalité de l'interface travaille", () => {
   it("réservations : onglets À venir / En attente / Terminés / Refusées", async () => {
     render(<App/>);
     await nav(/^Réservations/); await screen.findByText(/Casablanca → Rabat/);
-    for (const t of ["En attente", "Terminés", "Refusées", "À venir"]) fireEvent.click(screen.getByText(t, { selector: ".tabs button" }));
+    for (const t of ["En attente", "Terminés", "Refusées / annulées", "À venir"]) fireEvent.click(screen.getByText(t, { selector: ".tabs button" }));
     expect(screen.getByText("À venir", { selector: ".tabs button" }).className).toContain("active");
   });
   it("mes trajets : publier, voir les réservations reçues, supprimer", async () => {
