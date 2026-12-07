@@ -85,3 +85,17 @@ driver_name: 'Yassine', from_city: 'Fès', to_city: 'Rabat' });
 expect(inserts(/INSERT INTO conversations/)).toHaveLength(1);
 expect(inserts(/INSERT INTO messages/)).toHaveLength(1);
 });
+test('DELETE /notifications/1 et /notifications/all sans jeton renvoient 401', async () => {
+  expect((await request(app).delete('/notifications/1')).statusCode).toBe(401);
+  expect((await request(app).delete('/notifications/all')).statusCode).toBe(401);
+});
+test('DELETE /notifications/conversations/1 sans jeton renvoie 401', async () => {
+  expect((await request(app).delete('/notifications/conversations/1')).statusCode).toBe(401);
+});
+test('DELETE /notifications/5 avec jeton : supprime la notification du demandeur', async () => {
+  const r = await request(app).delete('/notifications/5').set('Authorization', `Bearer ${token()}`);
+  expect(r.statusCode).toBe(200);
+  const del = inserts(/DELETE FROM notifications WHERE id/);
+  expect(del).toHaveLength(1);
+  expect(del[0][1]).toEqual([5, 1]);
+});
