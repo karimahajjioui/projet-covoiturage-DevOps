@@ -74,7 +74,7 @@ describe("chaque fonctionnalité de l'interface travaille", () => {
   it("messages : badge, ouverture, envoi", async () => {
     render(<App/>);
     expect((await screen.findAllByText("1", { selector: "i" })).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText("hi", { selector: ".bubble" })).length).toBeGreaterThan(0);
+    await nav(/^Messages/); await screen.findAllByText("hi", { selector: ".bubble.received" });
     await waitFor(() => expect(called("POST", "/notifications/conversations/1/read")).toBe(true));
     fireEvent.change(screen.getByPlaceholderText("Écrire un message…"), { target: { value: "Salut" } }); fireEvent.submit(screen.getByPlaceholderText("Écrire un message…").closest("form")!);
     await waitFor(() => expect(called("POST", "/notifications/conversations/1/messages")).toBe(true));
