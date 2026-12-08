@@ -1,4 +1,26 @@
 services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - app-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3030:3000" # Attention, le port 3000 est déjà pris par votre frontend
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin # Mot de passe par défaut
+    depends_on:
+      - prometheus
+    networks:
+      - app-network
+  
   users-db:
     image: postgres:16-alpine
     environment:
@@ -59,6 +81,8 @@ services:
       TWILIO_FROM: ${TWILIO_FROM:-}
     depends_on:
       - users-db
+    networks:
+      - app-network
   trips-service:
     build: ./services/trips-service
     ports:
@@ -70,6 +94,8 @@ services:
       BOOKINGS_SERVICE_URL: http://bookings-service:3003
     depends_on:
       - trips-db
+    networks:
+      - app-network
   bookings-service:
     build: ./services/bookings-service
     ports:
@@ -84,6 +110,8 @@ services:
       - bookings-db
       - trips-service
       - rabbitmq
+    networks:
+      - app-network
   notifications-service:
     build: ./services/notifications-service
     ports:
@@ -96,6 +124,8 @@ services:
     depends_on:
       - notifications-db
       - rabbitmq
+    networks:
+      - app-network
   gateway:
     build: ./services/gateway
     ports:
@@ -111,6 +141,8 @@ services:
       - trips-service
       - bookings-service
       - notifications-service
+    networks:
+      - app-network
   frontend:
     build: ./frontend
     ports:
@@ -122,3 +154,6 @@ volumes:
   trips-data:
   bookings-data:
   notifications-data:
+networks:
+  app-network:
+    driver: bridge
