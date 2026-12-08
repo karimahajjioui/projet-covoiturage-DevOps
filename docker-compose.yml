@@ -29,6 +29,13 @@ services:
       POSTGRES_DB: users
     volumes:
       - users-data:/var/lib/postgresql/data
+    healthcheck: # <--- AJOUTER CECI
+      test: ["CMD-SHELL", "pg_isready -U app -d users"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network 
   trips-db:
     image: postgres:16-alpine
     environment:
@@ -37,6 +44,14 @@ services:
       POSTGRES_DB: trips
     volumes:
       - trips-data:/var/lib/postgresql/data
+    healthcheck: # <--- AJOUTER CECI
+      test: ["CMD-SHELL", "pg_isready -U app -d users"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+    
   bookings-db:
     image: postgres:16-alpine
     environment:
@@ -45,6 +60,14 @@ services:
       POSTGRES_DB: bookings
     volumes:
       - bookings-data:/var/lib/postgresql/data
+    healthcheck: # <--- AJOUTER CECI
+      test: ["CMD-SHELL", "pg_isready -U app -d users"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network 
+    
   notifications-db:
     image: postgres:16-alpine
     environment:
@@ -53,6 +76,13 @@ services:
       POSTGRES_DB: notifications
     volumes:
       - notifications-data:/var/lib/postgresql/data
+    healthcheck: # <--- AJOUTER CECI
+      test: ["CMD-SHELL", "pg_isready -U app -d users"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network 
   rabbitmq:
     image: rabbitmq:3-management-alpine
     environment:
@@ -149,6 +179,8 @@ services:
       - '3000:80'
     depends_on:
       - gateway
+    networks:
+      - app-network
 volumes:
   users-data:
   trips-data:
