@@ -227,8 +227,8 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
         <div className="hero-overlay"/>
         <div className="hero-content">
           <div className="hero-pill"><span/><span>Le covoiturage, version Maroc</span></div>
-          <h1>Chaque route<br/>rapproche <em>le Maroc.</em></h1>
-          <p>Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.</p>
+          <h1>Au Maroc, chaque ville a son histoire.<br/><em>Écrivez la vôtre, ensemble.</em></h1>
+          <p>Des trajets simples et vérifiés entre toutes les villes du Royaume.</p>
           <div className="hero-actions">
             <button className="button button-light" onClick={() => go("explorer")}>Trouver un trajet <Icon name="arrow" size={18}/></button>
             {canDrive && <button className="button button-ghost" onClick={() => setModal("ride")}><Icon name="plus" size={18}/> Proposer un trajet</button>}

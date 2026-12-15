@@ -11,7 +11,7 @@ export type Lang = "fr" | "en" | "ar";
 const D: [string, string, string][] = [
   ["Accueil", "Home", "الرئيسية"], ["Explorer", "Explore", "استكشاف"], ["Mes trajets", "My trips", "رحلاتي"], ["Messages", "Messages", "الرسائل"], ["Réservations", "Bookings", "الحجوزات"],
   ["Proposer un trajet", "Offer a ride", "اقترح رحلة"], ["Trouver un trajet", "Find a ride", "ابحث عن رحلة"], ["Rechercher", "Search", "بحث"], ["Départ", "From", "المغادرة"], ["Destination", "To", "الوجهة"], ["Date", "Date", "التاريخ"], ["Passagers", "Passengers", "الركاب"],
-  ["Chaque route", "Every road", "كل طريق"], ["rapproche", "brings", "يقرّب"], ["le Maroc.", "Morocco closer.", "المغرب."], ["Le covoiturage, version Maroc", "Carpooling, Moroccan style", "التنقل المشترك بنكهة مغربية"],
+  ["Au Maroc, chaque ville a son histoire.", "In Morocco, every city has its story.", "في المغرب، لكل مدينة حكايتها."], ["Écrivez la vôtre, ensemble.", "Write yours, together.", "اكتبوا حكايتكم معًا."],
   ["Les départs près de chez vous", "Rides leaving near you", "رحلات قريبة منك"], ["Sur la route aujourd’hui", "On the road today", "على الطريق اليوم"], ["Voir tous les trajets", "See all rides", "عرض كل الرحلات"], ["Explorer les régions", "Explore regions", "استكشف الجهات"],
   ["Voyagez l’esprit léger", "Travel with peace of mind", "سافر مطمئنا"], ["Profils vérifiés", "Verified profiles", "ملفات موثقة"], ["À propos", "About", "من نحن"], ["Sécurité", "Safety", "الأمان"], ["Aide", "Help", "المساعدة"], ["Conditions", "Terms", "الشروط"],
   ["Déconnexion", "Log out", "تسجيل الخروج"], ["Notifications", "Notifications", "الإشعارات"], ["Aucune notification", "No notifications", "لا توجد إشعارات"], ["Tout marquer comme lu", "Mark all as read", "تحديد الكل كمقروء"],
