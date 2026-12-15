@@ -48,6 +48,8 @@ export async function login(email: string, password: string): Promise<User> {
 export const getConfig = () => api<{ googleClientId: string | null; devCodes: boolean }>("/users/config");
 export const sendCode = (kind: "email" | "phone", target: string) => api<{ sent: boolean; devCode?: string }>("/users/verify/send", "POST", { kind, target });
 export const checkCode = (kind: "email" | "phone", target: string, code: string) => api<{ proof: string }>("/users/verify/check", "POST", { kind, target, code });
+export const forgotPassword = (email: string) => api<{ sent: boolean; devCode?: string }>("/users/password/forgot", "POST", { email });
+export const resetPassword = (email: string, code: string, password: string) => api<{ reset: boolean }>("/users/password/reset", "POST", { email, code, password });
 export const googleAuth = (credential: string) => api<{ token?: string; needsSignup?: boolean; email?: string; name?: string; proof?: string }>("/users/auth/google", "POST", { credential });
 export async function register(payload: Record<string, unknown>, email: string, password: string): Promise<User> {
   const r = await api<{ token?: string }>("/users/register", "POST", payload);
