@@ -226,7 +226,6 @@ function Home({ go, openRide }: { go: (p: Page) => void; openRide: (id: number) 
         <div className="hero-image"><img src="/assets/covoit-hero.png" alt="Covoiturage sur la corniche de Casablanca"/></div>
         <div className="hero-overlay"/>
         <div className="hero-content">
-          <div className="hero-pill"><span/><span>Le covoiturage, version Maroc</span></div>
           <h1>Au Maroc, chaque ville a son histoire.<br/><em>Écrivez la vôtre, ensemble.</em></h1>
           <p>Des trajets simples et vérifiés entre toutes les villes du Royaume.</p>
           <div className="hero-actions">
