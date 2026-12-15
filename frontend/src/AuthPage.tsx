@@ -91,7 +91,6 @@ export default function AuthPage({ onAuth }: { onAuth: (u: User) => void }) {
   return <div className="auth">
     <AuthLang/>
     <aside className="auth-side"><div className="auth-side-img"/><div className="auth-side-copy">
-      <span className="hero-pill"><span/>Le covoiturage, version Maroc</span>
       <h1>Au Maroc, chaque ville a son histoire.<br/><em>Écrivez la vôtre, ensemble.</em></h1><p>Des trajets simples et vérifiés entre toutes les villes du Royaume.</p></div></aside>
     <main className="auth-main">
       {isLogin ? <form className="auth-card" onSubmit={doLogin}>
