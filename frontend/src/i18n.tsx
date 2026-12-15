@@ -11,7 +11,7 @@ export type Lang = "fr" | "en" | "ar";
 const D: [string, string, string][] = [
   ["Accueil", "Home", "الرئيسية"], ["Explorer", "Explore", "استكشاف"], ["Mes trajets", "My trips", "رحلاتي"], ["Messages", "Messages", "الرسائل"], ["Réservations", "Bookings", "الحجوزات"],
   ["Proposer un trajet", "Offer a ride", "اقترح رحلة"], ["Trouver un trajet", "Find a ride", "ابحث عن رحلة"], ["Rechercher", "Search", "بحث"], ["Départ", "From", "المغادرة"], ["Destination", "To", "الوجهة"], ["Date", "Date", "التاريخ"], ["Passagers", "Passengers", "الركاب"],
-  ["Chaque route", "Every road", "كل طريق"], ["rapproche", "brings", "يقرّب"], ["le Maroc.", "Morocco closer.", "المغرب."], ["Le covoiturage, version Maroc", "Carpooling, Moroccan style", "التنقل المشترك بنكهة مغربية"],
+  ["Au Maroc, chaque ville a son histoire.", "In Morocco, every city has its story.", "في المغرب، لكل مدينة حكايتها."], ["Écrivez la vôtre, ensemble.", "Write yours, together.", "اكتبوا حكايتكم معًا."],
   ["Les départs près de chez vous", "Rides leaving near you", "رحلات قريبة منك"], ["Sur la route aujourd’hui", "On the road today", "على الطريق اليوم"], ["Voir tous les trajets", "See all rides", "عرض كل الرحلات"], ["Explorer les régions", "Explore regions", "استكشف الجهات"],
   ["Voyagez l’esprit léger", "Travel with peace of mind", "سافر مطمئنا"], ["Profils vérifiés", "Verified profiles", "ملفات موثقة"], ["À propos", "About", "من نحن"], ["Sécurité", "Safety", "الأمان"], ["Aide", "Help", "المساعدة"], ["Conditions", "Terms", "الشروط"],
   ["Déconnexion", "Log out", "تسجيل الخروج"], ["Notifications", "Notifications", "الإشعارات"], ["Aucune notification", "No notifications", "لا توجد إشعارات"], ["Tout marquer comme lu", "Mark all as read", "تحديد الكل كمقروء"],
@@ -159,6 +159,12 @@ const EXTRA: [string, string, string][] = [
   ["Changer le mot de passe", "Change password", "تغيير كلمة المرور"],
   ["Retour à la connexion", "Back to log in", "العودة إلى تسجيل الدخول"],
   ["Mot de passe modifié. Vous pouvez vous connecter.", "Password changed. You can now log in.", "تم تغيير كلمة المرور. يمكنك تسجيل الدخول."],
+  ["Copier", "Copy", "نسخ"], ["Supprimer", "Delete", "حذف"], ["Annuler", "Cancel", "إلغاء"], ["Sélectionner", "Select", "تحديد"],
+  ["Supprimer pour moi", "Delete for me", "حذف عندي"], ["Supprimer pour tout le monde", "Delete for everyone", "حذف للجميع"],
+  ["Supprimer le message ?", "Delete message?", "حذف الرسالة؟"], ["Effacer le contenu", "Clear chat", "مسح المحتوى"],
+  ["Supprimer la discussion", "Delete chat", "حذف المحادثة"], ["Ce message a été supprimé", "This message was deleted", "تم حذف هذه الرسالة"],
+  ["Message supprimé", "Message deleted", "رسالة محذوفة"],
+  ["Effacer tous les messages de cette discussion pour vous ?", "Clear all messages in this chat for you?", "مسح جميع رسائل هذه المحادثة عندك؟"],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};

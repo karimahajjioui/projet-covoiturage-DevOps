@@ -130,7 +130,7 @@ export default function AuthPage({ onAuth }: { onAuth: (u: User) => void }) {
     <AuthLang/>
     <aside className="auth-side"><div className="auth-side-img"/><div className="auth-side-copy">
       <span className="hero-pill"><span/>Le covoiturage, version Maroc</span>
-      <h1>Chaque route<br/>rapproche <em>le Maroc.</em></h1><p>Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.</p></div></aside>
+      <h1>Au Maroc, chaque ville a son histoire.<br/><em>Écrivez la vôtre, ensemble.</em></h1><p>Des trajets simples et vérifiés entre toutes les villes du Royaume.</p></div></aside>
     <main className="auth-main">
       {mode === "forgot" ? <ForgotForm email={f.email} onBack={() => { setMode("login"); setError(""); }}/> : isLogin ? <form className="auth-card" onSubmit={doLogin}>
         <div className="auth-logo">rafiq<span>.</span></div><h2>Bon retour parmi nous</h2><p className="auth-sub">Connectez-vous pour trouver ou proposer un trajet.</p>
