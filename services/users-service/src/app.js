@@ -126,6 +126,48 @@ if (b.birth) {
     res.status(500).json({ error: err.message });
   }
 });
+// ---------- Mot de passe oublié ----------
+// La réponse est la même que l'e-mail existe ou non : on ne révèle pas qui a un compte.
+app.post('/password/forgot', async (req, res) => {
+  const email = String((req.body || {}).email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'e-mail invalide' });
+  try {
+    const user = (await pool.query('SELECT id FROM users WHERE email = $1', [email])).rows[0];
+    if (!user) return res.json({ sent: true });
+    const recent = await pool.query("SELECT 1 FROM verifications WHERE kind = 'reset' AND target = $1 AND created_at > now() - interval '30 seconds'", [email]);
+    if (recent.rowCount) return res.json({ sent: true });
+    const code = String(crypto.randomInt(100000, 1000000));
+    await pool.query("INSERT INTO verifications (kind, target, code_hash, expires_at) VALUES ('reset', $1, $2, now() + interval '10 minutes')", [email, hashCode(code, email)]);
+    await sendEmail(email, 'Réinitialisation de votre mot de passe rafiq.',
+      `Votre code de réinitialisation rafiq. : ${code} (valable 10 minutes). Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.`)
+      .catch((err) => console.error('E-mail non envoyé :', err.message));
+    res.json({ sent: true, ...(process.env.DEV_CODES === 'true' ? { devCode: code } : {}) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/password/reset', async (req, res) => {
+  const b = req.body || {};
+  const email = String(b.email || '').trim().toLowerCase();
+  const password = String(b.password || '');
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'e-mail invalide' });
+  if (password.length < 8 || !/[A-Z]/.test(password) || !/\d/.test(password)) return res.status(400).json({ error: 'mot de passe : 8 caractères, une majuscule et un chiffre' });
+  try {
+    const v = (await pool.query("SELECT * FROM verifications WHERE kind = 'reset' AND target = $1 AND expires_at > now() ORDER BY id DESC LIMIT 1", [email])).rows[0];
+    if (!v || v.attempts >= 5) return res.status(400).json({ error: 'code expiré, redemandez-en un' });
+    if (v.code_hash !== hashCode(String(b.code || ''), email)) {
+      await pool.query('UPDATE verifications SET attempts = attempts + 1 WHERE id = $1', [v.id]);
+      return res.status(400).json({ error: 'code incorrect' });
+    }
+    const updated = await pool.query('UPDATE users SET password_hash = $2 WHERE email = $1', [email, await bcrypt.hash(password, 10)]);
+    await pool.query("DELETE FROM verifications WHERE kind = 'reset' AND target = $1", [email]);
+    if (!updated.rowCount) return res.status(400).json({ error: 'code expiré, redemandez-en un' });
+    res.json({ reset: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 app.post('/login', async (req, res) => {
   const { email, password } = req.body || {};

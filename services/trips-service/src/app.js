@@ -117,6 +117,25 @@ app.get('/trips/:id/image', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// Le conducteur change sa voiture dans son profil : on met à jour ses trajets déjà publiés
+app.put('/trips/mine/car', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const sets = [];
+    const params = [req.user.id];
+    if (b.car_name !== undefined) { params.push(String(b.car_name || '').trim().slice(0, 80) || null); sets.push(`car_name = $${params.length}`); }
+    if (b.car_image !== undefined) {
+      const img = typeof b.car_image === 'string' && b.car_image.startsWith('data:image/') && b.car_image.length < 2000000 ? b.car_image : null;
+      params.push(img);
+      sets.push(`car_image = $${params.length}`);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'car_name ou car_image obligatoire' });
+    const result = await pool.query(`UPDATE trips SET ${sets.join(', ')} WHERE driver_id = $1 AND status <> 'cancelled'`, params);
+    res.json({ updated: result.rowCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // Supprimer (annuler) un trajet : réservé à son conducteur
 app.delete('/trips/:id', auth, async (req, res) => {

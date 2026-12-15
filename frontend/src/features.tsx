@@ -52,7 +52,8 @@ const dayLabel = (date: string) => {
   return date === iso(0) ? "Aujourd’hui" : date === iso(1) ? "Demain" : new Date(date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" });
 };
 type TripDTO = { id: number; driver_id: number; driver_name: string; from_city: string; to_city: string; detail_from: string | null; detail_to: string | null; date: string; depart_time: string; arrival_time: string | null; price: string; seats_available: number; car_name: string | null; has_image: boolean };
-const toRide = (t: TripDTO, uid: number): Ride => ({ id: t.id, driverId: t.driver_id, from: t.from_city, to: t.to_city, detailFrom: t.detail_from || t.from_city, detailTo: t.detail_to || t.to_city, date: t.date, day: dayLabel(t.date), time: t.depart_time, arrival: t.arrival_time || "—", price: Number(t.price), seats: t.seats_available, driver: t.driver_name, avatar: photoUrl(t.driver_id), image: t.has_image ? `/api/trips/${t.id}/image` : CAR, car: t.car_name || "Véhicule non précisé", mine: t.driver_id === uid });
+let imgRev = 0;
+const toRide = (t: TripDTO, uid: number): Ride => ({ id: t.id, driverId: t.driver_id, from: t.from_city, to: t.to_city, detailFrom: t.detail_from || t.from_city, detailTo: t.detail_to || t.to_city, date: t.date, day: dayLabel(t.date), time: t.depart_time, arrival: t.arrival_time || "—", price: Number(t.price), seats: t.seats_available, driver: t.driver_name, avatar: photoUrl(t.driver_id), image: t.has_image ? `/api/trips/${t.id}/image?v=${imgRev}` : CAR, car: t.car_name || "Véhicule non précisé", mine: t.driver_id === uid });
 const toProfile = (u: any): Profile => ({ photo: u.photo || "", carPhoto: u.car_photo || "", carName: u.car_name || "", bio: u.bio || "", city: u.city || "Casablanca", job: u.job || "", phone: u.phone || "", email: u.email, memberSince: String(u.created_at || "").slice(0, 4) || "2026", role: u.role === "passenger" || u.role === "driver" ? u.role : "both", verified: { email: !!u.email_verified, phone: !!u.phone_verified, google: !!u.google } });
 
 type Ctx = {
@@ -147,7 +148,18 @@ export function Provider({ user, children }: { user: User; children: ReactNode }
       if (p.role !== undefined) body.role = p.role;
       if (p.photo !== undefined) body.photo = p.photo; if (p.carPhoto !== undefined) body.car_photo = p.carPhoto; if (p.carName !== undefined) body.car_name = p.carName;
       if (p.bio !== undefined) body.bio = p.bio; if (p.city !== undefined) body.city = p.city; if (p.job !== undefined) body.job = p.job;
-      await guard(async () => { const r = await api<{ token?: string }>("/users/me", "PUT", body); if (r.token) setToken(r.token); }, "Profil mis à jour ✓");
+      const carChanged = p.carPhoto !== undefined && p.carPhoto !== profile.carPhoto;
+const nameChanged = p.carName !== undefined && p.carName !== profile.carName;
+await guard(async () => {
+  const r = await api<{ token?: string }>("/users/me", "PUT", body); if (r.token) setToken(r.token);
+  if (carChanged || nameChanged) {
+    const car: Record<string, unknown> = {};
+    if (carChanged) car.car_image = p.carPhoto || null;
+    if (nameChanged) car.car_name = p.carName;
+    await api("/trips/mine/car", "PUT", car).catch(() => {});
+    imgRev = Date.now();
+  }
+}, "Profil mis à jour ✓");
     },
   };
   return <C.Provider value={api2}>{children}{tmsg && <div className="toast">{tmsg}</div>}</C.Provider>;

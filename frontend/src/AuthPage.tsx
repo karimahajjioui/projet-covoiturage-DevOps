@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
-import { api, checkCode, getConfig, getUser, googleAuth, login, register, sendCode, setToken, type User } from "./api";
+import { api, checkCode, getConfig, getUser, forgotPassword, resetPassword, googleAuth, login, register, sendCode, setToken, type User } from "./api";
 import { PhotoPick } from "./features";
 import { CityOptions } from "./App";
 import { DateSelect, todayISO, yearsFromNow } from "./DateSelect";
@@ -22,6 +22,44 @@ function Code({ kind, target, onProof }: { kind: "email" | "phone"; target: stri
   </div>;
 }
 const Done = ({ text }: { text: string }) => <div className="ok-box">✓ {text}</div>;
+function ForgotForm({ email: initial, onBack }: { email: string; onBack: () => void }) {
+  const [email, setEmail] = useState(initial);
+  const [sent, setSent] = useState(false); const [dev, setDev] = useState("");
+  const [code, setCode] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState(false);
+  const send = async (e: FormEvent) => {
+    e.preventDefault(); setErr(""); setBusy(true);
+    try { const r = await forgotPassword(email); setSent(true); setDev(r.devCode || ""); } catch (x) { setErr(msg(x)); } finally { setBusy(false); }
+  };
+  const reset = async (e: FormEvent) => {
+    e.preventDefault(); setErr("");
+    if (pw !== pw2) { setErr("Les mots de passe ne correspondent pas."); return; }
+    setBusy(true);
+    try { await resetPassword(email, code, pw); setDone(true); } catch (x) { setErr(msg(x)); } finally { setBusy(false); }
+  };
+  const L = (label: string, child: ReactNode) => <label><span>{label}</span>{child}</label>;
+  return <form className="auth-card" onSubmit={done ? (e: FormEvent) => { e.preventDefault(); onBack(); } : sent ? reset : send}>
+    <div className="auth-logo">rafiq<span>.</span></div><h2>Mot de passe oublié ?</h2>
+    {done ? <>
+      <Done text="Mot de passe modifié. Vous pouvez vous connecter."/>
+      <button className="auth-submit">Retour à la connexion</button>
+    </> : !sent ? <>
+      <p className="auth-sub">Saisissez l’e-mail de votre compte : nous vous enverrons un code pour choisir un nouveau mot de passe.</p>
+      {L("E-mail", <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.ma"/>)}
+      {err && <div className="auth-error" role="alert">{err}</div>}
+      <button className="auth-submit" disabled={busy}>{busy ? "Envoi…" : "Envoyer le code"}</button>
+    </> : <>
+      <p className="auth-sub">Si un compte existe avec cet e-mail, un code vient d’être envoyé.</p>
+      {dev && <div className="demo-note">Mode développement : aucun message réel envoyé. Votre code est <b>{dev}</b>.</div>}
+      <input required inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} placeholder="Code à 6 chiffres"/>
+      {L("Nouveau mot de passe", <input required type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="••••••••"/>)}
+      {L("Confirmer le nouveau mot de passe", <input required type="password" value={pw2} onChange={e => setPw2(e.target.value)} placeholder="••••••••"/>)}
+      {err && <div className="auth-error" role="alert">{err}</div>}
+      <button className="auth-submit" disabled={busy || code.length < 6}>{busy ? "Patientez…" : "Changer le mot de passe"}</button>
+    </>}
+    {!done && <p className="auth-switch"><button type="button" onClick={onBack}>Retour à la connexion</button></p>}
+  </form>;
+}
 
 declare global { interface Window { google?: any } }
 function GoogleBtn({ clientId, onCredential }: { clientId: string; onCredential: (c: string) => void }) {
@@ -35,7 +73,7 @@ function GoogleBtn({ clientId, onCredential }: { clientId: string; onCredential:
 }
 
 export default function AuthPage({ onAuth }: { onAuth: (u: User) => void }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [step, setStep] = useState(0);
   const [error, setError] = useState(""); const [loading, setLoading] = useState(false);
   const [cfg, setCfg] = useState<{ googleClientId: string | null }>({ googleClientId: null });
@@ -92,13 +130,14 @@ export default function AuthPage({ onAuth }: { onAuth: (u: User) => void }) {
     <AuthLang/>
     <aside className="auth-side"><div className="auth-side-img"/><div className="auth-side-copy">
       <span className="hero-pill"><span/>Le covoiturage, version Maroc</span>
-      <h1>Chaque route<br/>rapproche <em>le Maroc.</em></h1><p>Des trajets simples, humains et vérifiés entre toutes les villes du Royaume.</p></div></aside>
+      <h1>Au Maroc, chaque ville a son histoire.<br/><em>Écrivez la vôtre, ensemble.</em></h1><p>Des trajets simples et vérifiés entre toutes les villes du Royaume.</p></div></aside>
     <main className="auth-main">
-      {isLogin ? <form className="auth-card" onSubmit={doLogin}>
+      {mode === "forgot" ? <ForgotForm email={f.email} onBack={() => { setMode("login"); setError(""); }}/> : isLogin ? <form className="auth-card" onSubmit={doLogin}>
         <div className="auth-logo">rafiq<span>.</span></div><h2>Bon retour parmi nous</h2><p className="auth-sub">Connectez-vous pour trouver ou proposer un trajet.</p>
         {gbtn}
         {L("E-mail", <input required type="email" value={f.email} onChange={e => set("email", e.target.value)} placeholder="vous@exemple.ma"/>)}
         {L("Mot de passe", <input required type="password" value={f.password} onChange={e => set("password", e.target.value)} placeholder="••••••••"/>)}
+        <p className="auth-switch"><button type="button" onClick={() => { setMode("forgot"); setError(""); }}>Mot de passe oublié ?</button></p>
         {error && <div className="auth-error" role="alert">{error}</div>}
         <button className="auth-submit" disabled={loading}>{loading ? "Patientez…" : "Se connecter"}</button>
         <p className="auth-switch">Pas encore de compte ? <button type="button" onClick={() => { setMode("register"); setError(""); }}>S’inscrire</button></p>
