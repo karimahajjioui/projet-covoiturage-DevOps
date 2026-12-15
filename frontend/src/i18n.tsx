@@ -149,6 +149,16 @@ const EXTRA: [string, string, string][] = [
   ["Annulée", "Cancelled", "ملغاة"], ["Annulées", "Cancelled", "الملغاة"], ["Confirmées", "Confirmed", "المؤكدة"], ["Refusées / annulées", "Declined / cancelled", "المرفوضة / الملغاة"],
   ["Passagers du trajet", "Passengers on this ride", "ركاب الرحلة"], ["Aucun passager pour le moment.", "No passengers yet.", "لا يوجد ركاب حاليًا."],
   ["restantes", "left", "متبقية"],
+    ["Mot de passe oublié ?", "Forgot password?", "هل نسيت كلمة المرور؟"],
+  ["Saisissez l’e-mail de votre compte : nous vous enverrons un code pour choisir un nouveau mot de passe.", "Enter your account e-mail: we will send you a code to choose a new password.", "أدخل البريد الإلكتروني لحسابك: سنرسل لك رمزًا لاختيار كلمة مرور جديدة."],
+  ["Envoyer le code", "Send code", "إرسال الرمز"],
+  ["Envoi…", "Sending…", "جارٍ الإرسال…"],
+  ["Si un compte existe avec cet e-mail, un code vient d’être envoyé.", "If an account exists with this e-mail, a code has just been sent.", "إذا كان هناك حساب بهذا البريد، فقد تم إرسال رمز."],
+  ["Nouveau mot de passe", "New password", "كلمة مرور جديدة"],
+  ["Confirmer le nouveau mot de passe", "Confirm new password", "تأكيد كلمة المرور الجديدة"],
+  ["Changer le mot de passe", "Change password", "تغيير كلمة المرور"],
+  ["Retour à la connexion", "Back to log in", "العودة إلى تسجيل الدخول"],
+  ["Mot de passe modifié. Vous pouvez vous connecter.", "Password changed. You can now log in.", "تم تغيير كلمة المرور. يمكنك تسجيل الدخول."],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};
