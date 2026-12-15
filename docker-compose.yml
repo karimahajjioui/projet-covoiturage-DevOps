@@ -90,6 +90,8 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     ports:
       - '15672:15672'
+    networks: 
+      - app-network
   users-service:
     build: ./services/users-service
     ports:
