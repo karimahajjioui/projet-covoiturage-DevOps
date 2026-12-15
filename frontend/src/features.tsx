@@ -161,21 +161,26 @@ function useOpen() {
 const hhmm = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 /** Vrai si le membre peut publier des trajets (conducteur ou « les deux »). Faux pour un simple passager. */
 export function useCanDrive() { return useS().profile.role !== "passenger"; }
-
 export function NotifMenu() {
   const { notifs, readNotifs, refresh } = useS(); const { o, s, r } = useOpen(); const n = notifs.filter(x => !x.read).length;
   const delNotif = async (id: number) => { try { await api(`/notifications/${id}`, "DELETE"); refresh(); } catch { /* ignore */ } };
   const clearAll = async () => { if (!confirm(tx("Tout effacer ?"))) return; try { await api("/notifications/all", "DELETE"); refresh(); } catch { /* ignore */ } };
   const [menu, setMenu] = useState(false); const [selMode, setSelMode] = useState(false); const [picked, setPicked] = useState<number[]>([]);
+  const [fresh, setFresh] = useState<number[]>([]);
   const stopSel = () => { setSelMode(false); setPicked([]); };
   const delPicked = async () => { if (!picked.length) return; try { await api("/notifications/batch-delete", "POST", { ids: picked }); refresh(); } catch { /* ignore */ } stopSel(); };
+  // Cloche ouverte : tout est marqué comme lu automatiquement (les nouvelles restent surlignées le temps de la lecture)
+  useEffect(() => {
+    if (!o) { setFresh([]); return; }
+    const ids = notifs.filter(x => !x.read).map(x => x.id);
+    if (ids.length) { setFresh(f => f.concat(ids.filter(i => !f.includes(i)))); readNotifs().catch(() => {}); }
+  }, [o, notifs]); // eslint-disable-line
   return <div className="pop-wrap" ref={r}>
     <button className="notification" aria-label="Notifications" onClick={() => s(!o)}><Icon name="bell" size={20}/>{n > 0 && <span/>}</button>
-    {o && <div className="pop"><div className="pop-head"><strong>Notifications</strong>{selMode ? <><button onClick={delPicked} disabled={!picked.length}>{tx("Supprimer")} ({picked.length})</button><button onClick={stopSel}>Annuler</button></> : <div className="kebab"><button type="button" aria-label="Plus d'options" onClick={() => setMenu(!menu)}>⋮</button>{menu && <div className="kebab-menu">{n > 0 && <button onClick={() => { readNotifs(); setMenu(false); }}>Tout marquer comme lu</button>}{notifs.length > 0 && <button onClick={() => { setSelMode(true); setMenu(false); }}>Sélectionner</button>}{notifs.length > 0 && <button className="danger" onClick={() => { setMenu(false); clearAll(); }}>Tout effacer</button>}</div>}</div>}</div>
-    {notifs.length === 0 ? <p className="pop-empty">Aucune notification</p> : notifs.map(x => <div key={x.id} className={x.read ? "pop-item" : "pop-item new"} onClick={selMode ? () => setPicked(p => p.includes(x.id) ? p.filter(i => i !== x.id) : [...p, x.id]) : undefined}>{selMode && <input type="checkbox" checked={picked.includes(x.id)} readOnly/>}<span>{x.text}</span><small>{hhmm(x.created_at)}</small>{!selMode && <button type="button" className="pop-x" aria-label="Supprimer" onClick={() => delNotif(x.id)}>×</button>}</div>)}</div>}
+    {o && <div className="pop"><div className="pop-head"><strong>Notifications</strong>{selMode ? <><button onClick={delPicked} disabled={!picked.length}>{tx("Supprimer")} ({picked.length})</button><button onClick={stopSel}>Annuler</button></> : <div className="kebab"><button type="button" aria-label="Plus d'options" onClick={() => setMenu(!menu)}>⋮</button>{menu && <div className="kebab-menu">{notifs.length > 0 && <button onClick={() => { setSelMode(true); setMenu(false); }}>Sélectionner</button>}{notifs.length > 0 && <button className="danger" onClick={() => { setMenu(false); clearAll(); }}>Tout effacer</button>}</div>}</div>}</div>
+    {notifs.length === 0 ? <p className="pop-empty">Aucune notification</p> : notifs.map(x => <div key={x.id} className={fresh.includes(x.id) ? "pop-item new" : "pop-item"} onClick={selMode ? () => setPicked(p => p.includes(x.id) ? p.filter(i => i !== x.id) : [...p, x.id]) : undefined}>{selMode && <input type="checkbox" checked={picked.includes(x.id)} readOnly/>}<span>{x.text}</span><small>{hhmm(x.created_at)}</small>{!selMode && <button type="button" className="pop-x" aria-label="Supprimer" onClick={() => delNotif(x.id)}>×</button>}</div>)}</div>}
   </div>;
 }
-
 export function LangMenu() {
   const { lang, setLang } = useS(); const { o, s, r } = useOpen();
   return <div className="pop-wrap" ref={r}>
@@ -338,7 +343,7 @@ export function Overlay({ selected, close }: { selected: number | null; close: (
 
 export function MessagesPage() {
   const chatRef = useRef<HTMLDivElement>(null);
-  const { convs, readConv, refresh, user, focusConv, viewProfile } = useS();
+  const { convs, readConv, refresh, user, focusConv, viewProfile, toast } = useS();
   const [active, setActive] = useState<number | undefined>(focusConv ?? convs[0]?.id); const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState(""); const [q, setQ] = useState("");
   const c = convs.find(x => x.id === active);
@@ -353,12 +358,11 @@ export function MessagesPage() {
   }, [active]);
   useEffect(() => { if (active !== undefined) { if (convs.find(x => x.id === active)?.unread) readConv(active).catch(() => {}); } chatRef.current?.scrollIntoView({ block: "end" }); }, [active, msgs.length, convs]); // eslint-disable-line
   const [sel, setSel] = useState<number | null>(null); const [ask, setAsk] = useState<Msg | null>(null); const [kebab, setKebab] = useState(false);
+  const [selMode, setSelMode] = useState(false); const [picked, setPicked] = useState<number[]>([]); const [askMany, setAskMany] = useState(false);
+  const stopSel = () => { setSelMode(false); setPicked([]); setAskMany(false); };
+  useEffect(() => { setSelMode(false); setPicked([]); setAskMany(false); }, [active]);
   useEffect(() => { const h = () => { setSel(null); setKebab(false); }; document.addEventListener("click", h); return () => document.removeEventListener("click", h); }, []);
-  const delConv = async () => {
-    setKebab(false);
-    if (!c || !confirm(tx("Supprimer cette conversation pour les deux personnes ?"))) return;
-    try { await api(`/notifications/conversations/${c.id}`, "DELETE"); setMsgs([]); setActive(convs.find(x => x.id !== c.id)?.id); refresh(); } catch { /* ignore */ }
-  };
+  // « Supprimer tout » : efface les messages chez moi seulement, l'autre personne garde les siens
   const clearConv = async () => {
     setKebab(false);
     if (!c || !confirm(tx("Effacer tous les messages de cette discussion pour vous ?"))) return;
@@ -372,7 +376,27 @@ export function MessagesPage() {
     } catch { /* ignore */ }
     setAsk(null); setSel(null);
   };
-  const copyMsg = async (m: Msg) => { try { await navigator.clipboard.writeText(m.text); } catch { /* ignore */ } setSel(null); };
+  // Suppression de plusieurs messages sélectionnés (un appel par message, puis rechargement de la liste)
+  const delMany = async (ids: number[], mode: "me" | "all") => {
+    await Promise.allSettled(ids.map(id => api(`/notifications/conversations/${active}/messages/${id}?for=${mode}`, "DELETE")));
+    try { setMsgs(await api<Msg[]>(`/notifications/conversations/${active}/messages`)); } catch { /* ignore */ }
+    refresh(); stopSel();
+  };
+  const copyMsg = async (m: Msg) => { try { await navigator.clipboard.writeText(m.text); toast("Copié ✓"); } catch { /* ignore */ } setSel(null); };
+  const copyPicked = async () => {
+    const t = msgs.filter(m => picked.includes(m.id) && !m.deleted_all).map(m => m.text).join("\n");
+    try { await navigator.clipboard.writeText(t); toast("Copié ✓"); } catch { /* ignore */ }
+    stopSel();
+  };
+  const togglePick = (id: number) => setPicked(p => p.includes(id) ? p.filter(i => i !== id) : [...p, id]);
+  const pickedMsgs = msgs.filter(m => picked.includes(m.id));
+  const canAll = pickedMsgs.length > 0 && pickedMsgs.every(m => m.sender_id === user.id && !m.deleted_all);
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr); const today = new Date(); const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return "Aujourd'hui";
+    if (date.toDateString() === yesterday.toDateString()) return "Hier";
+    return date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  };
   const send = async (e: FormEvent) => {
     e.preventDefault(); const t = text.trim(); if (!t || active === undefined) return; setText("");
     const m = await api<Msg>(`/notifications/conversations/${active}/messages`, "POST", { text: t }); setMsgs(x => [...x, m]); refresh();
@@ -383,51 +407,28 @@ export function MessagesPage() {
       <aside><div className="message-search"><Icon name="search" size={16}/><input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher"/></div>
         {convs.filter(x => x.other_name.toLowerCase().includes(q.toLowerCase())).map(x => <button key={x.id} className={x.id === active ? "active" : ""} onClick={() => setActive(x.id)}><img src={photoUrl(x.other_id)} alt=""/><span><strong>{x.other_name}</strong><small>{x.last_text || x.route}</small></span>{x.unread > 0 && <i/>}</button>)}</aside>
       {c ? <section className="conversation">
-        <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button><div className="kebab"><button type="button" aria-label="Plus d'options" onClick={e => { e.stopPropagation(); setKebab(!kebab); }}>⋮</button>{kebab && <div className="kebab-menu" onClick={e => e.stopPropagation()}><button onClick={clearConv}>Effacer le contenu</button><button className="danger" onClick={delConv}>Supprimer la discussion</button></div>}</div></header>
+        <header><button type="button" className="driver-link" onClick={() => viewProfile(c.other_id, c.other_name)}><img src={photoUrl(c.other_id)} alt=""/><div><strong>{c.other_name} <Icon name="shield" size={13}/></strong><span>{c.route}</span></div></button><div className="kebab"><button type="button" aria-label="Plus d'options" onClick={e => { e.stopPropagation(); setKebab(!kebab); }}>⋮</button>{kebab && <div className="kebab-menu" onClick={e => e.stopPropagation()}><button className="danger" onClick={clearConv} disabled={!msgs.length}>Supprimer tout</button><button onClick={() => { setKebab(false); setSelMode(true); setPicked([]); }} disabled={!msgs.length}>Sélectionner</button></div>}</div></header>
         <div className="chat">
-           {msgs.map((m, index) => {
-    // 1. On compare la date du message actuel avec le précédent
-    const currentDate = new Date(m.created_at).toDateString();
-    const previousDate = index > 0 ? new Date(msgs[index - 1].created_at).toDateString() : null;
-    const showDate = currentDate !== previousDate;
-
-    // 2. La fonction pour formater la date
-    const formatDate = (dateStr: string) => {
-      const date = new Date(dateStr);
-      const today = new Date();
-      const yesterday = new Date();
-      yesterday.setDate(today.getDate() - 1);
-
-      // Compare les dates (sans l'heure)
-      if (date.toDateString() === today.toDateString()) return "Aujourd'hui";
-      if (date.toDateString() === yesterday.toDateString()) return "Hier";
-      
-      // Si c'est plus vieux, on affiche le jour et la date (ex: "samedi 12 octobre")
-      return date.toLocaleDateString("fr-FR", { weekday: 'long', day: 'numeric', month: 'long' });
-    };
-
-    return (
-      <React.Fragment key={m.id}>
-        {/* Affiche le séparateur de date SEULEMENT si la date a changé */}
-        {showDate && (
-          <div className="date-separator">
-            <span>{formatDate(m.created_at)}</span>
-          </div>
-        )}
-        
-        {/* La bulle de message normale */}
-        <div className={m.sender_id === user.id ? "bubble sent" : "bubble received"}>
-          {m.text}
-          <time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>
-        </div>
-      </React.Fragment>
-    );
-  })}
-          {msgs.map(m => <div key={m.id} className={(m.sender_id === user.id ? "bubble sent" : "bubble received") + (m.deleted_all ? " gone" : "")} onClick={e => { e.stopPropagation(); setSel(sel === m.id ? null : m.id); }}>{m.deleted_all ? <em>Ce message a été supprimé</em> : m.text}<time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>{sel === m.id && <div className="msg-menu" onClick={e => e.stopPropagation()}>{!m.deleted_all && <button onClick={() => copyMsg(m)}>Copier</button>}<button className="danger" onClick={() => { setAsk(m); setSel(null); }}>Supprimer</button></div>}</div>)}<div ref={chatRef}/></div>
-        <form onSubmit={send}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>
+          {msgs.map((m, i) => {
+            const showDate = i === 0 || new Date(m.created_at).toDateString() !== new Date(msgs[i - 1].created_at).toDateString();
+            return <React.Fragment key={m.id}>
+              {showDate && <div className="date-separator"><span>{formatDate(m.created_at)}</span></div>}
+              <div className={(m.sender_id === user.id ? "bubble sent" : "bubble received") + (m.deleted_all ? " gone" : "") + (picked.includes(m.id) ? " picked" : "")} onClick={e => { e.stopPropagation(); if (selMode) togglePick(m.id); else setSel(sel === m.id ? null : m.id); }}>
+                {selMode && <input type="checkbox" checked={picked.includes(m.id)} readOnly/>}
+                {m.deleted_all ? <em>Ce message a été supprimé</em> : m.text}
+                <time>{new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time>
+                {!selMode && sel === m.id && <div className="msg-menu" onClick={e => e.stopPropagation()}>{!m.deleted_all && <button onClick={() => copyMsg(m)}>Copier</button>}<button className="danger" onClick={() => { setAsk(m); setSel(null); }}>Supprimer</button></div>}
+              </div>
+            </React.Fragment>;
+          })}
+          <div ref={chatRef}/></div>
+        {selMode
+          ? <div className="sel-bar"><strong>{picked.length}</strong><span>sélectionné(s)</span><button onClick={copyPicked} disabled={!picked.length}>Copier</button><button className="danger" onClick={() => setAskMany(true)} disabled={!picked.length}>{tx("Supprimer")} ({picked.length})</button><button onClick={stopSel}>Annuler</button></div>
+          : <form onSubmit={send}><input value={text} onChange={e => setText(e.target.value)} placeholder="Écrire un message…"/><button aria-label="Envoyer"><Icon name="send" size={18}/></button></form>}
       </section> : <section className="conversation"><div className="empty-state"><h2>Aucune conversation</h2><p>Une conversation s’ouvre dès qu’une demande de réservation est envoyée.</p></div></section>}
     </div>
     {ask && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAsk(null); }}><div className="del-modal"><h3>Supprimer le message ?</h3>{ask.sender_id === user.id && !ask.deleted_all && <button onClick={() => delMsg(ask.id, "all")}>Supprimer pour tout le monde</button>}<button onClick={() => delMsg(ask.id, "me")}>Supprimer pour moi</button><button className="cancel" onClick={() => setAsk(null)}>Annuler</button></div></div>}
+    {askMany && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAskMany(false); }}><div className="del-modal"><h3>Supprimer les messages sélectionnés ?</h3>{canAll && <button onClick={() => delMany(picked, "all")}>Supprimer pour tout le monde</button>}<button onClick={() => delMany(picked, "me")}>Supprimer pour moi</button><button className="cancel" onClick={() => setAskMany(false)}>Annuler</button></div></div>}
   </main>;
 }
 

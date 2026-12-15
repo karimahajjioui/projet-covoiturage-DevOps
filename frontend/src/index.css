@@ -718,3 +718,11 @@ footer > div { display: flex; gap: 22px; }
 .del-modal button{padding:12px;border-radius:10px;border:1px solid #e3e6e4;background:#fff;cursor:pointer;font:inherit;color:#c0392b}
 .del-modal .cancel{color:inherit}
 .pop-item input[type=checkbox]{margin-right:8px}
+.bubble.picked { outline: 2px solid var(--mint); outline-offset: 2px; }
+.bubble input[type="checkbox"] { margin-right: 8px; vertical-align: middle; }
+.sel-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid rgb(0 0 0 / .08); }
+.sel-bar strong { font-size: 15px; }
+.sel-bar span { margin-right: auto; color: #5b6b78; font-size: 13px; }
+.sel-bar button { border: 1px solid rgb(0 0 0 / .15); border-radius: 10px; padding: 8px 14px; background: white; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sel-bar button.danger { color: #c0392b; }
+.sel-bar button:disabled { opacity: .45; cursor: default; }
