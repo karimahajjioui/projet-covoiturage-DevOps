@@ -252,24 +252,7 @@ async function startConsumer() {
   }
 }
 
-// Écoute la file et enregistre chaque message
-async function startConsumer() {
-  const conn = await connectRabbit();
-  const channel = await conn.createChannel();
-  await channel.assertQueue(QUEUE, { durable: true });
-  channel.consume(QUEUE, async (msg) => {
-    if (!msg) return;
-    try {
-      const event = JSON.parse(msg.content.toString()); // (absent avant : tous les messages étaient rejetés)
-      await handleEvent(event);
-      console.log('Événement traité :', event.type, event.booking_id);
-      channel.ack(msg);
-    } catch (err) {
-      console.error('Message rejeté :', err.message);
-      channel.nack(msg, false, false);
-    }
-  });
-}
+
 
 async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS notifications (
