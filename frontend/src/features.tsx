@@ -500,7 +500,7 @@ export function Bookings({ go }: { go: (p: "explorer") => void }) {
   const SEEN = `rafiq_seen_${user.id}`;
   const readSeen = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(SEEN) || "{}"); } catch { return {}; } };
   const [seen, setSeen] = useState<Record<string, string>>(readSeen);
-  const dot = (k: string) => bookings.some(b => pick(b) === k && (k === "pending" ? true : b.status !== "pending" && seen[b.id] !== b.status));
+  const dot = (k: string) => bookings.some(b => pick(b) === k && seen[b.id] !== b.status);
   const openTab = (k: "confirmed" | "pending" | "done" | "rejected") => {
     setTab(k);
     const n = { ...seen }; bookings.filter(b => pick(b) === k).forEach(b => { n[b.id] = b.status; });
