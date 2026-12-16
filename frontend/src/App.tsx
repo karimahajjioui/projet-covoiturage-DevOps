@@ -115,13 +115,13 @@ function Logo() {
 
 function Header({ page, onNavigate, user, onLogout }: { page: Page; onNavigate: (p: Page) => void; user: User; onLogout: () => void }) {
   const [mobile, setMobile] = useState(false);
-  const { unread, profile } = useS();
+  const { unread, profile, requests } = useS();
   const canDrive = useCanDrive();
   return <header className="header">
     <div className="header-inner">
       <Logo />
       <nav className={mobile ? "main-nav open" : "main-nav"}>
-        {navItems.filter(item => canDrive || item.id !== "trajets").map(item => <button key={item.id} onClick={() => { onNavigate(item.id); setMobile(false); }} className={page === item.id ? "active" : ""}><Icon name={item.icon} size={17}/>{item.label}{item.id === "messages" && unread > 0 && <i>{unread}</i>}</button>)}
+        {navItems.filter(item => canDrive || item.id !== "trajets").map(item => <button key={item.id} onClick={() => { onNavigate(item.id); setMobile(false); }} className={page === item.id ? "active" : ""}><Icon name={item.icon} size={17}/>{item.label}{item.id === "messages" && unread > 0 && <i>{unread}</i>}{item.id === "trajets" && requests.some(b => b.status === "pending") && <span className="tab-dot"/>}</button>)}
       </nav>
       <div className="header-actions">
         <LangMenu/>
