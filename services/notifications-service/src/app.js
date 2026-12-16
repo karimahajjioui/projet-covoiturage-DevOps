@@ -205,6 +205,7 @@ push(event.user_id, 'message', { conv_id: c.rows[0].id });
 }
 
 // RabbitMQ met quelques secondes à démarrer : on réessaie
+// RabbitMQ met quelques secondes à démarrer : on réessaie
 async function connectRabbit() {
   for (let i = 0; i < 30; i++) {
     try {
@@ -215,6 +216,40 @@ async function connectRabbit() {
     }
   }
   throw new Error('RabbitMQ injoignable');
+}
+
+// Écoute la file et enregistre chaque message.
+// Se reconnecte toute seule si RabbitMQ redémarre ou coupe la connexion.
+async function startConsumer() {
+
+  try {
+    const conn = await connectRabbit();
+    conn.on('error', () => {});
+    conn.on('close', () => {
+      console.log('RabbitMQ déconnecté, reconnexion dans 3 secondes...');
+      setTimeout(startConsumer, 3000);
+    });
+    const channel = await conn.createChannel();
+    channel.on('error', () => {});
+    await channel.assertQueue(QUEUE, { durable: true });
+    channel.consume(QUEUE, async (msg) => {
+      if (!msg) return;
+      try {
+        const event = JSON.parse(msg.content.toString());
+        await handleEvent(event);
+        console.log('Événement traité :', event.type, event.booking_id);
+
+        channel.ack(msg);
+      } catch (err) {
+        console.error('Message rejeté :', err.message);
+        try { channel.nack(msg, false, false); } catch (e) { /* canal fermé */ }
+      }
+    });
+    console.log('Consommateur RabbitMQ connecté');
+  } catch (err) {
+    console.log('Consommateur RabbitMQ : nouvelle tentative dans 3 secondes...');
+    setTimeout(startConsumer, 3000);
+  }
 }
 
 // Écoute la file et enregistre chaque message

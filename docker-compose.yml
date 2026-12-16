@@ -20,7 +20,7 @@ services:
       - prometheus
     networks:
       - app-network
-  
+
   users-db:
     image: postgres:16-alpine
     environment:
@@ -29,13 +29,14 @@ services:
       POSTGRES_DB: users
     volumes:
       - users-data:/var/lib/postgresql/data
-    healthcheck: # <--- AJOUTER CECI
+    healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d users"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
-      - app-network 
+      - app-network
+
   trips-db:
     image: postgres:16-alpine
     environment:
@@ -44,14 +45,14 @@ services:
       POSTGRES_DB: trips
     volumes:
       - trips-data:/var/lib/postgresql/data
-    healthcheck: # <--- AJOUTER CECI
-      test: ["CMD-SHELL", "pg_isready -U app -d users"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d trips"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
       - app-network
-    
+
   bookings-db:
     image: postgres:16-alpine
     environment:
@@ -60,14 +61,14 @@ services:
       POSTGRES_DB: bookings
     volumes:
       - bookings-data:/var/lib/postgresql/data
-    healthcheck: # <--- AJOUTER CECI
-      test: ["CMD-SHELL", "pg_isready -U app -d users"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d bookings"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
-      - app-network 
-    
+      - app-network
+
   notifications-db:
     image: postgres:16-alpine
     environment:
@@ -76,13 +77,14 @@ services:
       POSTGRES_DB: notifications
     volumes:
       - notifications-data:/var/lib/postgresql/data
-    healthcheck: # <--- AJOUTER CECI
-      test: ["CMD-SHELL", "pg_isready -U app -d users"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d notifications"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
-      - app-network 
+      - app-network
+
   rabbitmq:
     image: rabbitmq:3-management-alpine
     environment:
@@ -90,8 +92,15 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     ports:
       - '15672:15672'
-    networks: 
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
       - app-network
+
   users-service:
     build: ./services/users-service
     ports:
@@ -112,9 +121,11 @@ services:
       TWILIO_TOKEN: ${TWILIO_TOKEN:-}
       TWILIO_FROM: ${TWILIO_FROM:-}
     depends_on:
-      - users-db
+      users-db:
+        condition: service_healthy
     networks:
       - app-network
+
   trips-service:
     build: ./services/trips-service
     ports:
@@ -125,9 +136,11 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       BOOKINGS_SERVICE_URL: http://bookings-service:3003
     depends_on:
-      - trips-db
+      trips-db:
+        condition: service_healthy
     networks:
       - app-network
+
   bookings-service:
     build: ./services/bookings-service
     ports:
@@ -139,11 +152,15 @@ services:
       TRIPS_SERVICE_URL: http://trips-service:3002
       RABBITMQ_URL: amqp://app:${RABBITMQ_PASSWORD}@rabbitmq:5672
     depends_on:
-      - bookings-db
-      - trips-service
-      - rabbitmq
+      bookings-db:
+        condition: service_healthy
+      trips-service:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - app-network
+
   notifications-service:
     build: ./services/notifications-service
     ports:
@@ -154,10 +171,13 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       RABBITMQ_URL: amqp://app:${RABBITMQ_PASSWORD}@rabbitmq:5672
     depends_on:
-      - notifications-db
-      - rabbitmq
+      notifications-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - app-network
+
   gateway:
     build: ./services/gateway
     ports:
@@ -175,6 +195,7 @@ services:
       - notifications-service
     networks:
       - app-network
+
   frontend:
     build: ./frontend
     ports:
@@ -183,11 +204,13 @@ services:
       - gateway
     networks:
       - app-network
+
 volumes:
   users-data:
   trips-data:
   bookings-data:
   notifications-data:
+
 networks:
   app-network:
     driver: bridge
