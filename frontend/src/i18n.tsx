@@ -166,6 +166,7 @@ const EXTRA: [string, string, string][] = [
   ["Supprimer la discussion", "Delete chat", "حذف المحادثة"], ["Ce message a été supprimé", "This message was deleted", "تم حذف هذه الرسالة"],
   ["Message supprimé", "Message deleted", "رسالة محذوفة"],
   ["Effacer tous les messages de cette discussion pour vous ?", "Clear all messages in this chat for you?", "مسح جميع رسائل هذه المحادثة عندك؟"],
+  ["Un conducteur ne peut pas redevenir passager.", "A driver cannot become a passenger again.", "لا يمكن للسائق أن يصبح راكبا من جديد."],
 ];
 
 const T: Record<string, { en: string; ar: string }> = {};
