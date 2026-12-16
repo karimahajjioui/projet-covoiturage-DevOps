@@ -39,7 +39,7 @@ describe("traductions", () => {
       await waitFor(() => expect(document.documentElement.lang).toBe(lang));
       expect(document.documentElement.dir).toBe(lang === "ar" ? "rtl" : "ltr");
       const bad: string[] = leftovers();
-      fireEvent.click(document.querySelector(".auth-switch button")!);
+      fireEvent.click(Array.from(document.querySelectorAll(".auth-switch button")).pop()!);
       await waitFor(() => expect(document.querySelector("form.wide")).toBeTruthy());
       bad.push(...leftovers());
       expect([...new Set(bad)]).toEqual([]);

@@ -53,11 +53,10 @@ describe("chaque fonctionnalité de l'interface travaille", () => {
     fireEvent.click(screen.getByText("EN")); fireEvent.click(screen.getByText("العربية")); expect(document.documentElement.dir).toBe("rtl");
     fireEvent.click(screen.getByText("AR")); fireEvent.click(screen.getByText("Français")); expect(document.documentElement.dir).toBe("ltr");
   });
-  it("notifications : liste et « tout marquer comme lu » (appel serveur)", async () => {
+  it("notifications : liste et marquage automatique comme lu (appel serveur)", async () => {
     render(<App/>);
     fireEvent.click(await screen.findByLabelText("Notifications")); expect(await screen.findByText("Hello notif")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Plus d'options"));
-    fireEvent.click(await screen.findByText("Tout marquer comme lu")); await waitFor(() => expect(called("POST", "/notifications/read")).toBe(true));
+    await waitFor(() => expect(called("POST", "/notifications/read")).toBe(true));
   });
   it("aide / à propos / sécurité / conditions", async () => {
     render(<App/>);
